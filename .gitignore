@@ -132,3 +132,4 @@ desktop.ini
 # 10. AI Studio & Platform Internal Metadata
 # -----------------------------------------------------------------------
 .aistudio/
+metadata.json

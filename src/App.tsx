@@ -170,6 +170,15 @@ const App: React.FC = () => {
     runUpdateCheck(false);
   }, [fetchExclusions, setIsAdmin, runUpdateCheck]);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!updateModalOpen) {
+        runUpdateCheck(false);
+      }
+    }, 30 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [runUpdateCheck, updateModalOpen]);
+
   const handleExportTxt = () => {
     const content = formatExclusionTxt(exclusions);
     const filename = `defender_exclusions_${new Date().toISOString().slice(0, 10)}.txt`;

@@ -40,6 +40,7 @@ export interface ExclusionPreset {
 
 declare global {
   const __APP_VERSION__: string;
+  const __APP_REPO__: string;
 
   interface Window {
     electron?: {

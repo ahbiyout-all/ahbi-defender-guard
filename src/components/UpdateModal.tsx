@@ -146,6 +146,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
+            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+              {releaseUrl}
+            </div>
             {(result?.assetName || result?.publishedAt) && (
               <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                 {result?.assetName && (

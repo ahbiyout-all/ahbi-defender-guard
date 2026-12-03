@@ -20,7 +20,7 @@
     ${EndIf}
 
     ${If} $R0 != ""
-    ${OrIf} ${FileExists} "$INSTDIR\AhBi-Defender-Guard.exe"
+    ${OrIf} ${FileExists} "$INSTDIR\${PRODUCT_FILENAME}.exe"
       ${If} $R1 == ""
         StrCpy $R1 "$INSTDIR"
       ${EndIf}
@@ -29,8 +29,10 @@
       Abort
 
       _UninstallExisting:
-        ${If} ${FileExists} "$R1\Uninstall AhBi-Defender-Guard.exe"
-          ExecWait '"$R1\Uninstall AhBi-Defender-Guard.exe" /S _?=$R1'
+        ${If} ${FileExists} "$R1\Uninstall ${PRODUCT_FILENAME}.exe"
+          ExecWait '"$R1\Uninstall ${PRODUCT_FILENAME}.exe" /S _?=$R1'
+        ${ElseIf} ${FileExists} "$INSTDIR\uninstall.exe"
+          ExecWait '"$INSTDIR\uninstall.exe" /S _?=$INSTDIR'
         ${ElseIf} $R0 != ""
           ExecWait '$R0 /S _?=$R1'
         ${EndIf}
@@ -56,18 +58,18 @@
   Pop $1
 
   ; 1) Base app name firewall rules (Inbound / Outbound)
-  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard" dir=in action=allow program="$INSTDIR\AhBi-Defender-Guard.exe" enable=yes profile=any'
+  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard" dir=in action=allow program="$INSTDIR\${PRODUCT_FILENAME}.exe" enable=yes profile=any'
   Pop $0
   Pop $1
-  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard" dir=out action=allow program="$INSTDIR\AhBi-Defender-Guard.exe" enable=yes profile=any'
+  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard" dir=out action=allow program="$INSTDIR\${PRODUCT_FILENAME}.exe" enable=yes profile=any'
   Pop $0
   Pop $1
 
   ; 2) Versioned app name firewall rules (Inbound / Outbound)
-  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard v${VERSION}" dir=in action=allow program="$INSTDIR\AhBi-Defender-Guard.exe" enable=yes profile=any'
+  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard v${VERSION}" dir=in action=allow program="$INSTDIR\${PRODUCT_FILENAME}.exe" enable=yes profile=any'
   Pop $0
   Pop $1
-  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard v${VERSION}" dir=out action=allow program="$INSTDIR\AhBi-Defender-Guard.exe" enable=yes profile=any'
+  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard v${VERSION}" dir=out action=allow program="$INSTDIR\${PRODUCT_FILENAME}.exe" enable=yes profile=any'
   Pop $0
   Pop $1
 !macroend

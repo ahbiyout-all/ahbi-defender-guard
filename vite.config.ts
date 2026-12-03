@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
       base: mode === 'production' ? './' : '/',
       define: {
         __APP_VERSION__: JSON.stringify(String(pkgJson.version || '1.0.0')),
+        __APP_REPO__: JSON.stringify(String(pkgJson.name || 'ahbi-defender-guard')),
         'process.env.NODE_ENV': JSON.stringify(mode === 'production' ? 'production' : 'development'),
         'process.platform': '"browser"',
         'process.version': '""',

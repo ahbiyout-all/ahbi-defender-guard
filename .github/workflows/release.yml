@@ -45,6 +45,10 @@ jobs:
         id: meta
         shell: pwsh
         run: |
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -match '^v(\d+\.\d+\.\d+.*)$') {
+            $tagVer = $Matches[1]
+            npm version $tagVer --no-git-tag-version --allow-same-version
+          }
           node scripts/sync_version.js
           $pkg = Get-Content -Raw -Path package.json | ConvertFrom-Json
           $ver = $pkg.version

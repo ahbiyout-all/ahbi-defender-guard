@@ -1,7 +1,8 @@
 import { safeStorage } from '@/utils/safeStorage';
 
 export const GITHUB_OWNER = 'AhBiYout-all';
-export const GITHUB_REPO = 'ahbi-defender-guard';
+export const GITHUB_REPO: string =
+  typeof __APP_REPO__ !== 'undefined' && __APP_REPO__ ? __APP_REPO__ : 'ahbi-defender-guard';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
 export const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases/latest`;
 const GITHUB_API_LATEST_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
