@@ -62,5 +62,15 @@ updateMarkdownVersion(
   /^(\*\*버전\*\*:\s*v)[^\s\r\n]+/m,
   `$1${version}`
 );
+updateMarkdownVersion(
+  'docs/GOOGLE_BLOGGER_POST.md',
+  /((?:최신 버전|현재 버전|\*\*버전\*\*)\s*[:：]?\s*v)\d+\.\d+\.\d+/g,
+  `$1${version}`
+);
+updateMarkdownVersion(
+  'docs/GITHUB_REPOSITORY_GUIDE.md',
+  /((?:최신 버전|현재 버전|\*\*버전\*\*)\s*[:：]?\s*v)\d+\.\d+\.\d+/g,
+  `$1${version}`
+);
 
 console.log(`[sync_version] Synchronized all project manifests to v${version}`);

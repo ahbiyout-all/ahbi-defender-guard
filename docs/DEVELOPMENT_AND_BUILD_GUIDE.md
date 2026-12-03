@@ -1,6 +1,6 @@
 # AhBi Defender Guard 개발 및 빌드 가이드
 
-**버전**: v1.0.0  
+**버전**: v1.0.2  
 **저장소**: `https://github.com/AhBiYout-all/ahbi-defender-guard`
 
 ---
@@ -34,9 +34,17 @@ npm run build
 
 ---
 
-## 3. 버전 단일 기준(SSoT) 동기화
+## 3. 유의적 버전 관리 (SemVer 2.0.0) 및 자동 동기화
 
-`package.json`의 `"version"` 값을 기준으로 프로젝트 내 모든 매니페스트와 문서 버전이 동기화됩니다.
+모든 변경은 변경 규모에 따라 3단계(`MAJOR.MINOR.PATCH`)로 구분하고 `docs/PATCH_NOTES.md` 최상단에 변경 내역을 기록합니다.
+
+| 단계 | 형식 | 적용 기준 |
+| :--- | :--- | :--- |
+| **MAJOR** | `v(X+1).0.0` | 핵심 아키텍처 대개편, 호환 불가 변경, 플랫폼 재설계 (`Y=0, Z=0`) |
+| **MINOR** | `vX.(Y+1).0` | 하위 호환 신규 기능·모듈 추가, UI/UX 주요 확장 (`Z=0`) |
+| **PATCH** | `vX.Y.(Z+1)` | 하위 호환 버그 수정, 빌드/CI 오류 수정, 문서·스타일·성능 보완 |
+
+`package.json`의 `"version"` 값을 단일 기준(SSoT)으로 하여 아래 명령으로 전체 매니페스트 및 문서를 일괄 동기화합니다.
 
 ```bash
 npm run sync:version
@@ -49,8 +57,11 @@ npm run sync:version
 - `README.md`
 - `docs/APP_SPECIFICATION.md`
 - `docs/USER_GUIDE.md`
+- `docs/DEVELOPMENT_AND_BUILD_GUIDE.md`
+- `docs/GOOGLE_BLOGGER_POST.md`
+- `docs/GITHUB_REPOSITORY_GUIDE.md`
 
-빌드 시 `vite.config.ts`가 `package.json`의 버전을 `__APP_VERSION__`으로 직접 주입하므로 UI 표시 버전과 GitHub Releases 자동 업데이터 기준 버전이 항상 일치합니다.
+빌드 시 `vite.config.ts`가 `package.json`의 버전을 `__APP_VERSION__` 및 `__APP_REPO__`로 직접 주입하므로 UI 표시 버전과 GitHub Releases 자동 업데이터 기준 버전이 항상 일치합니다.
 
 ---
 
@@ -81,5 +92,5 @@ npm run tauri:build
 
 ## 5. GitHub Actions CI/CD 및 로컬 푸시 규칙
 
-- **릴리스 자동화 (`.github/workflows/release.yml`)**: `v*` 태그 푸시 또는 수동 실행 시 `windows-latest` 러너에서 Electron NSIS 인스톨러와 Tauri NSIS 인스톨러를 모두 빌드하여 설치 파일(`release/AhBi-Defender-Guard-Setup-*.exe`, `release/AhBi-Defender-Guard-Tauri-Setup-*.exe`)만 GitHub Release 자산으로 첨부합니다.
-- **`.gitignore` 및 로컬 푸시 스크립트**: 로컬 전용 자동 푸시 스크립트(`github_push.bat`)는 `.gitignore`로 저장소 업로드 대상에서 제외되며, 푸시 전 빌드 검증 및 개인 이메일·비밀파일 포함 여부를 자동 점검합니다.
+- **릴리스 자동화 (`.github/workflows/release.yml`)**: `main`/`master` 브랜치 푸시, `v*` 태그 푸시 또는 수동 실행(`workflow_dispatch`) 시 `windows-latest` 러너에서 Electron NSIS 인스톨러와 Tauri NSIS 인스톨러를 빌드하여 설치 파일(`release/AhBi-Defender-Guard-Setup-*.exe`, `release/AhBi-Defender-Guard-Tauri-Setup-*.exe`)만 GitHub Release 자산으로 첨부합니다.
+- **`.gitignore` 및 로컬 푸시 스크립트**: 로컬 전용 자동 푸시 스크립트(`github_push.bat`)와 플랫폼 메타파일(`metadata.json`)은 `.gitignore`로 저장소 업로드 대상에서 제외되며, 푸시 전 버전 범프·동기화·빌드 검증 및 개인 이메일·비밀파일 포함 여부를 자동 점검합니다.

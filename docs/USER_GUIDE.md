@@ -1,6 +1,6 @@
 # AhBi Defender Guard 사용자 가이드
 
-**버전**: v1.0.0
+**버전**: v1.0.2
 
 ---
 
@@ -41,4 +41,4 @@
 - **기존 설치 감지**: 설치 프로그램 실행 시 이미 설치된 버전이 있으면 기존 버전 제거 후 재설치, 덮어쓰기, 또는 취소를 선택할 수 있습니다.
 - **무인 설치(Silent Install)**: 명령줄에서 `AhBi-Defender-Guard-Setup-<version>.exe /S` (경로 지정 시 `/D=C:\CustomPath`)를 실행합니다.
 - **Windows 방화벽**: 설치 중 `AhBi Defender Guard`와 `AhBi Defender Guard v<version>` 규칙이 자동으로 등록됩니다.
-- **실시간 자동 업데이트**: 실행 시 `AhBiYout-all/ahbi-defender-guard` GitHub Releases에서 새 버전이 감지되면 업데이트 알림 팝업(현재/최신 버전, 릴리스 경로, 변경 사항, 업데이트 버튼)이 자동으로 열립니다. 하단 푸터의 **업데이트 확인**으로도 수동 확인이 가능합니다.
+- **실시간 자동 업데이트**: 실행 시 및 주기적으로 `AhBiYout-all/ahbi-defender-guard` GitHub Releases에서 새 버전이 감지되면 업데이트 알림 팝업(현재/최신 버전, 릴리스 경로, 변경 사항, 업데이트 버튼)이 자동으로 열립니다. 하단 푸터의 **업데이트 확인**으로도 수동 확인이 가능합니다.

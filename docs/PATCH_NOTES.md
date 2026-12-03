@@ -1,3 +1,41 @@
+# 🛠 AhBi Defender Guard v1.0.2 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.0.2 (GitHub Actions/Releases 복구 및 배포·문서 체계 정비)
+- **배포일**: 2026년 12월 3일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. GitHub Actions CI/CD 및 GitHub Releases 자동 배포 복구
+- `.gitignore`에서 `.github/` 제외를 해제해 `.github/workflows/release.yml` 워크플로가 저장소에 정상 반영되도록 수정했습니다.
+- `main`/`master` 브랜치 푸시, `v*` 태그 푸시 및 수동 실행(`workflow_dispatch`) 모두에서 자동 빌드·릴리스가 실행되도록 트리거와 단일 동시성 그룹(`windows-release`)을 구성했습니다.
+- CI 환경에서 `electron-builder --publish never` 지정, `Cargo.toml` 기반 `actions/cache@v4` 적용, `package-lock.json` 동기화, Windows 아이콘 세트(`src-tauri/icons/`) 생성 및 `.nsh` UTF-8 BOM 적용으로 Electron/Tauri NSIS 인스톨러 빌드 실패 요인을 해소했습니다.
+
+### 2. GitHub Releases 실시간 자동 업데이트 복원 및 강화
+- 앱 시작 시 및 30분 주기 백그라운드 체크를 통해 `AhBiYout-all/ahbi-defender-guard` 최신 릴리스를 감지하고, 새 버전이 있을 경우 업데이트 알림 팝업(`UpdateModal.tsx`)을 자동 표시합니다.
+- 팝업에서 현재/최신 버전, GitHub 저장소 및 릴리스 경로, 업데이트 버튼과 건너뛰기 기능을 제공합니다.
+
+### 3. SemVer 버전 관리 및 배포용 문서(구글 블로거 · 깃허브) 신설
+- `MAJOR.MINOR.PATCH` 유의적 버전 관리 기준에 맞춰 버전 동기화(`scripts/sync_version.js`)를 확장했습니다.
+- `docs/GOOGLE_BLOGGER_POST.md` 및 `docs/GITHUB_REPOSITORY_GUIDE.md`에 `[작성 모드 (서식 있는 텍스트)]`와 `[HTML 편집 모드]` 문서를 추가했습니다.
+
+---
+
+# 🛠 AhBi Defender Guard v1.0.1 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.0.1 (GitHub Actions 및 Releases 임시 제거)
+- **배포일**: 2026년 12월 3일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. GitHub Actions 및 GitHub Releases 구성 임시 제거
+- `.github/workflows/release.yml` 및 GitHub Releases 자동 업데이트 구성을 일시 제거하고 로컬 푸시 전용으로 전환했던 이력입니다. (v1.0.2에서 CI/릴리스 결함 수정 후 정상 복구됨)
+
+---
+
 # 🛠 AhBi Defender Guard v1.0.0 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요

@@ -2,12 +2,15 @@ name: Build and Publish Windows Installer Release
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - 'v*'
   workflow_dispatch:
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: windows-release
   cancel-in-progress: true
 
 permissions:
@@ -33,10 +36,18 @@ jobs:
       - name: Set up Rust Stable Toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache Rust Build Dependencies
-        uses: swatinem/rust-cache@v2
+      - name: Cache Cargo Registry and Git Dependencies
+        uses: actions/cache@v4
         with:
-          workspaces: src-tauri
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            src-tauri/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.toml', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
 
       - name: Install Dependencies
         run: npm ci
@@ -63,9 +74,7 @@ jobs:
         run: npm run build
 
       - name: Package Electron Unpacked NSIS Installer
-        run: npx electron-builder --win nsis
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --publish never
 
       - name: Package Tauri Windows NSIS Installer
         shell: pwsh
@@ -74,6 +83,9 @@ jobs:
           $tauriSetup = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter "*-setup.exe" | Select-Object -First 1
           if (-not $tauriSetup) {
             throw "Tauri Windows NSIS setup installer was not produced."
+          }
+          if (-not (Test-Path "release")) {
+            New-Item -ItemType Directory -Path "release" | Out-Null
           }
           $dest = "release/AhBi-Defender-Guard-Tauri-Setup-${{ steps.meta.outputs.VERSION }}.exe"
           Copy-Item -Path $tauriSetup.FullName -Destination $dest -Force
@@ -94,8 +106,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.VERSION_TAG }}
+          target_commitish: ${{ github.sha }}
           name: AhBi Defender Guard ${{ steps.meta.outputs.VERSION_TAG }}
           generate_release_notes: true
+          make_latest: true
           draft: false
           prerelease: false
           files: |
