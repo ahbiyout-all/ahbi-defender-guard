@@ -1,0 +1,33 @@
+{
+  "appName": "AhBi Defender Guard",
+  "version": "1.0.0",
+  "developer": "AhBiYout",
+  "github": "https://github.com/AhBiYout-all/ahbi-defender-guard",
+  "blog": "https://ahbiyoutvibe.blogspot.com/",
+  "organization": "(주)청운정보시스템",
+  "organizationUrl": "https://www.cisnet.co.kr",
+  "architecture": "standalone",
+  "defaultApp": "ahbi_defender_guard",
+  "modules": [
+    {
+      "id": "ahbi_defender_guard",
+      "executable": "AhBi-Defender-Guard.exe",
+      "name": {
+        "KO": "AhBi Defender Guard",
+        "EN": "AhBi Defender Guard"
+      },
+      "description": {
+        "KO": "파일, 폴더 경로, 확장자 및 프로세스에 대한 Windows Defender 검사 예외를 일괄 등록·관리·내보내기합니다.",
+        "EN": "Manage, bulk-classify, preset, and export Windows Defender exclusions for paths, extensions, and processes."
+      },
+      "enabled": true,
+      "standalone": true,
+      "requireAdmin": true,
+      "window": {
+        "title": "AhBi Defender Guard",
+        "width": 1240,
+        "height": 820
+      }
+    }
+  ]
+}

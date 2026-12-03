@@ -1,0 +1,134 @@
+# =======================================================================
+# AhBi Defender Guard - Core GitHub .gitignore Specification
+# Repository: https://github.com/AhBiYout-all/ahbi-defender-guard
+# Developer: AhBiYout ((주)청운정보시스템 / https://www.cisnet.co.kr)
+# Purpose: Ensure ONLY build-critical source code, configs, assets,
+#          and official docs are pushed to GitHub.
+# =======================================================================
+
+# -----------------------------------------------------------------------
+# 1. Local GitHub Auto-Push & Maintainer Scripts (Strict Exclusion)
+# -----------------------------------------------------------------------
+github_push.bat
+github_sync.bat
+github_release.bat
+github_*.bat
+prepare_github_core.bat
+release_notes_temp.md
+RELEASE_CHANGELOG.md
+github_core/
+
+# -----------------------------------------------------------------------
+# 2. Node Dependencies & Package Manager Artifacts
+# -----------------------------------------------------------------------
+node_modules/
+.npm/
+.pnp
+.pnp.js
+package-lock.json.bak
+bun.lock
+bun.lockb
+yarn-error.log*
+pnpm-debug.log*
+
+# -----------------------------------------------------------------------
+# 3. Build Outputs, Bundles & Packaging Artifacts
+# -----------------------------------------------------------------------
+/dist/
+/dist-ssr/
+/dist_electron/
+/build_out/
+/bin/
+/release/
+/modules/
+.vite/
+.turbo/
+.cache/
+out/
+target/
+
+# -----------------------------------------------------------------------
+# 4. Compiled Binaries & Unsupported Mobile Artifacts
+# -----------------------------------------------------------------------
+*.exe
+*.dll
+*.so
+*.dylib
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.a
+*.apk
+*.aab
+*.ipa
+
+# -----------------------------------------------------------------------
+# 5. Tauri & Rust Native Build Artifacts
+# -----------------------------------------------------------------------
+src-tauri/target/
+src-tauri/bin/
+src-tauri/gen/
+
+# -----------------------------------------------------------------------
+# 6. Archives & Installers
+# -----------------------------------------------------------------------
+*.msi
+*.appx
+*.msix
+*.zip
+*.7z
+*.rar
+*.tar.gz
+
+# -----------------------------------------------------------------------
+# 7. Environment Variables, Secrets & Certificates (Privacy Protection)
+# -----------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+*.pfx
+*.p12
+*.jks
+*.keystore
+
+# -----------------------------------------------------------------------
+# 8. Logs, Temp & Diagnostic Traces
+# -----------------------------------------------------------------------
+logs/
+Logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+temp/
+tmp/
+*.tmp
+*.temp
+*.bak
+
+# -----------------------------------------------------------------------
+# 9. IDE, Editor & OS Generated Files
+# -----------------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.sw?
+.DS_Store
+.DS_Store?
+._*
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# -----------------------------------------------------------------------
+# 10. AI Studio & Platform Internal Metadata
+# -----------------------------------------------------------------------
+.aistudio/

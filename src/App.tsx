@@ -1,0 +1,535 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Download, Moon, RefreshCw, ShieldAlert, Sun, Upload } from 'lucide-react';
+import { useAppStore } from '@/store/useAppStore';
+import { systemApi } from '@/services/systemApi';
+import { formatExclusionTxt, parseExclusionTxt } from '@/utils/exclusionClassifier';
+import { ExclusionsWorkspace } from '@/components/ExclusionsWorkspace';
+import { PresetsWorkspace } from '@/components/PresetsWorkspace';
+import { PowerShellWorkspace } from '@/components/PowerShellWorkspace';
+import { ActivityWorkspace } from '@/components/ActivityWorkspace';
+import { UpdateModal } from '@/components/UpdateModal';
+import {
+  APP_VERSION,
+  checkForUpdates,
+  DEVELOPER_INFO,
+  getSkippedVersion,
+  setSkippedVersion,
+  UpdateCheckResult
+} from '@/services/updaterService';
+import { ActiveView, DefenderExclusions, DefenderStatus } from '@/types';
+
+const ensureArray = (val: unknown): string[] => {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.filter((i): i is string => typeof i === 'string' && i.trim() !== '');
+  if (typeof val === 'string' && val.trim()) return [val.trim()];
+  return [];
+};
+
+const App: React.FC = () => {
+  const {
+    lang,
+    setLang,
+    themeMode,
+    toggleThemeMode,
+    activeView,
+    setActiveView,
+    isAdmin,
+    setIsAdmin,
+    exclusions,
+    setExclusions,
+    defenderStatus,
+    setDefenderStatus,
+    loadingExclusions,
+    setLoadingExclusions,
+    addActivityLog
+  } = useAppStore();
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [appVersion, setAppVersion] = useState<string>(APP_VERSION);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+
+  // Sync dark class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', themeMode === 'dark');
+  }, [themeMode]);
+
+  const fetchExclusions = useCallback(
+    async (recordLog = false) => {
+      setLoadingExclusions(true);
+      try {
+        const [exclRes, statusRes] = await Promise.all([
+          systemApi.executeSystemAction('defender-get-exclusions'),
+          systemApi.executeSystemAction('defender-get-status')
+        ]);
+
+        if (exclRes.success && exclRes.output) {
+          const parsed = JSON.parse(exclRes.output) || {};
+          const next: DefenderExclusions = {
+            paths: ensureArray(parsed.paths ?? parsed.Paths),
+            extensions: ensureArray(parsed.extensions ?? parsed.Extensions),
+            processes: ensureArray(parsed.processes ?? parsed.Processes)
+          };
+          setExclusions(next);
+
+          if (recordLog) {
+            const total = next.paths.length + next.extensions.length + next.processes.length;
+            addActivityLog({
+              action: 'sync',
+              summary:
+                lang === 'KO'
+                  ? `디펜더 예외 목록 동기화 완료 (${total}건)`
+                  : `Synced Defender exclusions (${total} entries)`,
+              status: 'success'
+            });
+          }
+        }
+
+        if (statusRes.success && statusRes.output) {
+          try {
+            const st = JSON.parse(statusRes.output);
+            if (st && typeof st === 'object') {
+              const statusObj: DefenderStatus = {
+                realTimeProtectionEnabled: Boolean(st.realTimeProtectionEnabled),
+                antivirusEnabled: Boolean(st.antivirusEnabled),
+                tamperProtected: Boolean(st.tamperProtected),
+                engineVersion: String(st.engineVersion || ''),
+                signatureVersion: String(st.signatureVersion || ''),
+                lastSynced: new Date().toLocaleTimeString([], { hour12: false })
+              };
+              setDefenderStatus(statusObj);
+            }
+          } catch {
+            // ignore status parse error
+          }
+        }
+      } catch (err: any) {
+        if (recordLog) {
+          addActivityLog({
+            action: 'sync',
+            summary: lang === 'KO' ? '디펜더 동기화 실패' : 'Defender sync failed',
+            detail: err?.message || String(err),
+            status: 'error'
+          });
+        }
+      } finally {
+        setLoadingExclusions(false);
+      }
+    },
+    [setLoadingExclusions, setExclusions, setDefenderStatus, addActivityLog, lang]
+  );
+
+  const runUpdateCheck = useCallback(
+    async (manual: boolean) => {
+      setCheckingUpdate(true);
+      try {
+        const runtimeVer = await systemApi.getRuntimeAppVersion();
+        const activeVer = runtimeVer || appVersion;
+        if (runtimeVer && runtimeVer !== appVersion) {
+          setAppVersion(runtimeVer);
+        }
+        const res = await checkForUpdates(activeVer);
+        setUpdateResult(res);
+
+        if (manual) {
+          setUpdateModalOpen(true);
+        } else if (res.hasUpdate && res.latestVersion !== getSkippedVersion()) {
+          setUpdateModalOpen(true);
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [appVersion]
+  );
+
+  useEffect(() => {
+    fetchExclusions(false);
+    systemApi.checkIsAdmin().then(setIsAdmin).catch(() => setIsAdmin(true));
+    runUpdateCheck(false);
+  }, [fetchExclusions, setIsAdmin, runUpdateCheck]);
+
+  const handleExportTxt = () => {
+    const content = formatExclusionTxt(exclusions);
+    const filename = `defender_exclusions_${new Date().toISOString().slice(0, 10)}.txt`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    addActivityLog({
+      action: 'export',
+      summary: lang === 'KO' ? `예외 목록 내보내기: ${filename}` : `Exported exclusions: ${filename}`,
+      status: 'success'
+    });
+  };
+
+  const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const text = String(e.target?.result || '');
+      if (!text.trim()) return;
+
+      let parsed: DefenderExclusions = { paths: [], extensions: [], processes: [] };
+      if (file.name.toLowerCase().endsWith('.json')) {
+        try {
+          const json = JSON.parse(text);
+          parsed = {
+            paths: ensureArray(json?.paths),
+            extensions: ensureArray(json?.extensions),
+            processes: ensureArray(json?.processes)
+          };
+        } catch {
+          setStatusNotice(lang === 'KO' ? 'JSON 파일 형식을 읽을 수 없습니다.' : 'Invalid JSON file.');
+          return;
+        }
+      } else {
+        parsed = parseExclusionTxt(text);
+      }
+
+      const count = parsed.paths.length + parsed.extensions.length + parsed.processes.length;
+      if (count === 0) {
+        setStatusNotice(
+          lang === 'KO'
+            ? '파일에서 가져올 예외 항목을 찾지 못했습니다.'
+            : 'No exclusion entries found in file.'
+        );
+        return;
+      }
+
+      const res = await systemApi.executeSystemAction('defender-bulk-add', parsed);
+      if (res.success) {
+        setStatusNotice(
+          lang === 'KO'
+            ? `${file.name}에서 ${count}개 예외 항목을 가져왔습니다.`
+            : `Imported ${count} exclusion entries from ${file.name}.`
+        );
+        addActivityLog({
+          action: 'import',
+          summary:
+            lang === 'KO'
+              ? `파일 일괄 가져오기 (${file.name}): ${count}건`
+              : `Imported from ${file.name}: ${count} entries`,
+          status: 'success'
+        });
+        await fetchExclusions(false);
+        setActiveView('exclusions');
+      } else {
+        setStatusNotice(res.error || (lang === 'KO' ? '가져오기 실패' : 'Import failed'));
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+  };
+
+  const totalCount =
+    exclusions.paths.length + exclusions.extensions.length + exclusions.processes.length;
+
+  const navItems: { id: ActiveView; label: { KO: string; EN: string } }[] = [
+    { id: 'exclusions', label: { KO: '예외 관리', EN: 'Exclusions' } },
+    { id: 'presets', label: { KO: '추천 프리셋', EN: 'Presets' } },
+    { id: 'powershell', label: { KO: '스크립트 / 백업', EN: 'PowerShell' } },
+    { id: 'activity', label: { KO: '작업 기록', EN: 'Activity' } }
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+      {/* Top Bar Contract: 3 zones separated by gap-8 */}
+      <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+          {/* Zone 1: Brand wordmark (single text element) */}
+          <a
+            href="#exclusions"
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveView('exclusions');
+            }}
+            className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+          >
+            AhBi Defender Guard
+          </a>
+
+          {/* Zone 2: Concise single-line nav links */}
+          <nav className="hidden md:flex items-center gap-6" aria-label="Primary">
+            {navItems.map((item) => {
+              const isActive = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveView(item.id)}
+                  className={`py-5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'border-emerald-600 dark:border-emerald-400 text-slate-900 dark:text-slate-100'
+                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {item.label[lang]}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: 1 primary action */}
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => fetchExclusions(true)}
+              disabled={loadingExclusions}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingExclusions ? 'animate-spin' : ''}`} />
+              <span>{lang === 'KO' ? '디펜더 동기화' : 'Sync Defender'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile navigation row */}
+        <nav
+          className="flex md:hidden items-center gap-4 px-6 pb-3 overflow-x-auto border-t border-slate-100 dark:border-slate-800/70 pt-2"
+          aria-label="Mobile Navigation"
+        >
+          {navItems.map((item) => {
+            const isActive = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveView(item.id)}
+                className={`text-xs font-medium pb-1 border-b-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                  isActive
+                    ? 'border-emerald-600 dark:border-emerald-400 text-slate-900 dark:text-slate-100'
+                    : 'border-transparent text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {item.label[lang]}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-6 space-y-6">
+        {/* Non-blocking Administrator Elevation Notice for Desktop */}
+        {systemApi.isDesktopRuntime() && isAdmin === false && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                {lang === 'KO'
+                  ? 'Windows Defender 예외를 추가하거나 삭제하려면 관리자 권한이 필요합니다.'
+                  : 'Administrator privileges are required to modify Windows Defender exclusions.'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => systemApi.restartAsAdmin()}
+              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {lang === 'KO' ? '관리자 권한으로 다시 실행' : 'Restart as Admin'}
+            </button>
+          </div>
+        )}
+
+        {/* Workspace Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+          {/* Clean unboxed metadata */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <span className="font-medium text-slate-700 dark:text-slate-200">
+              {defenderStatus
+                ? defenderStatus.realTimeProtectionEnabled
+                  ? lang === 'KO'
+                    ? '실시간 보호 활성'
+                    : 'Real-Time Protection On'
+                  : lang === 'KO'
+                    ? '실시간 보호 꺼짐'
+                    : 'Real-Time Protection Off'
+                : lang === 'KO'
+                  ? 'Windows Defender 연동'
+                  : 'Windows Defender'}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums">
+              {lang === 'KO'
+                ? `총 ${totalCount}건 (경로 ${exclusions.paths.length} / 확장자 ${exclusions.extensions.length} / 프로세스 ${exclusions.processes.length})`
+                : `${totalCount} total (${exclusions.paths.length} paths · ${exclusions.extensions.length} ext · ${exclusions.processes.length} proc)`}
+            </span>
+            {defenderStatus?.lastSynced && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">
+                  {lang === 'KO' ? '동기화' : 'Synced'} {defenderStatus.lastSynced}
+                </span>
+              </>
+            )}
+          </div>
+
+          {/* Utility Actions & Workspace Preferences */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>{lang === 'KO' ? '가져오기' : 'Import'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportTxt}
+              disabled={totalCount === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              <span>{lang === 'KO' ? '내보내기' : 'Export'}</span>
+            </button>
+
+            <div className="flex items-center p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setLang('KO')}
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  lang === 'KO'
+                    ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                KO
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('EN')}
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  lang === 'EN'
+                    ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleThemeMode}
+              aria-label={themeMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+            >
+              {themeMode === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        {statusNotice && (
+          <div className="flex items-center justify-between gap-4 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200">
+            <span>{statusNotice}</span>
+            <button
+              type="button"
+              onClick={() => setStatusNotice(null)}
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+            >
+              {lang === 'KO' ? '닫기' : 'Dismiss'}
+            </button>
+          </div>
+        )}
+
+        {/* Active View */}
+        {activeView === 'exclusions' && <ExclusionsWorkspace onRefresh={() => fetchExclusions(false)} />}
+        {activeView === 'presets' && <PresetsWorkspace onRefresh={() => fetchExclusions(false)} />}
+        {activeView === 'powershell' && (
+          <PowerShellWorkspace onImportClick={() => fileInputRef.current?.click()} />
+        )}
+        {activeView === 'activity' && <ActivityWorkspace />}
+      </main>
+
+      {/* Quiet Footer: Copyright, Official Channels, Version & Update Check */}
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="font-mono tabular-nums font-medium text-slate-700 dark:text-slate-300">
+              v{appVersion}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{DEVELOPER_INFO.copyright}</span>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => systemApi.openExternalUrl(DEVELOPER_INFO.orgUrl)}
+              className="hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              {DEVELOPER_INFO.orgName}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button
+              type="button"
+              onClick={() => systemApi.openExternalUrl(DEVELOPER_INFO.repoUrl)}
+              className="hover:text-slate-900 dark:hover:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              GitHub ({DEVELOPER_INFO.githubUser})
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => systemApi.openExternalUrl(DEVELOPER_INFO.blogUrl)}
+              className="hover:text-slate-900 dark:hover:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {lang === 'KO' ? '공식 블로그' : 'Blog'}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => runUpdateCheck(true)}
+              disabled={checkingUpdate}
+              className="font-medium text-emerald-600 dark:text-emerald-400 hover:underline disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {checkingUpdate
+                ? lang === 'KO'
+                  ? '확인 중...'
+                  : 'Checking...'
+                : lang === 'KO'
+                  ? '업데이트 확인'
+                  : 'Check Updates'}
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <UpdateModal
+        open={updateModalOpen}
+        lang={lang}
+        checking={checkingUpdate}
+        result={updateResult}
+        onClose={() => setUpdateModalOpen(false)}
+        onRecheck={() => runUpdateCheck(true)}
+        onSkipVersion={(ver) => {
+          setSkippedVersion(ver);
+          setUpdateModalOpen(false);
+        }}
+      />
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".txt,.json"
+        onChange={handleFileImport}
+        className="hidden"
+      />
+    </div>
+  );
+};
+
+export default App;

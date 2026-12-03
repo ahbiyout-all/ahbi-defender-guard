@@ -1,0 +1,78 @@
+name: Build and Publish Windows Installer Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-installer:
+    name: Build Windows NSIS Installer
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Sync Version & Extract Release Tag
+        id: meta
+        shell: pwsh
+        run: |
+          node scripts/sync_version.js
+          $pkg = Get-Content -Raw -Path package.json | ConvertFrom-Json
+          $ver = $pkg.version
+          $tag = "v$ver"
+          echo "VERSION=$ver" >> $env:GITHUB_OUTPUT
+          echo "VERSION_TAG=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: TypeScript Verification
+        run: npm run lint
+
+      - name: Build Frontend Bundle
+        run: npm run build
+
+      - name: Package Windows Unpacked NSIS Installer Only
+        run: npx electron-builder --win nsis
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify Installer Artifact
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem -Path release -Filter "*-Setup-*.exe" | Select-Object -First 1
+          if (-not $setup) {
+            throw "Windows NSIS setup installer was not produced in release/"
+          }
+          Write-Host "Verified installer: $($setup.FullName)"
+
+      - name: Publish Installer Asset to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.VERSION_TAG }}
+          name: AhBi Defender Guard ${{ steps.meta.outputs.VERSION_TAG }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: |
+            release/*-Setup-*.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

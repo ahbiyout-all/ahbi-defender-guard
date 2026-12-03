@@ -1,0 +1,25 @@
+{
+  "productName": "AhBi-Defender-Guard",
+  "version": "1.0.0",
+  "identifier": "com.ahbiyout.defender.guard",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "../icon.ico"
+    ],
+    "publisher": "AhBiYout",
+    "copyright": "Copyright © 2026 AhBiYout. All rights reserved.",
+    "shortDescription": "AhBi Defender Guard",
+    "longDescription": "AhBi Defender Guard — Standalone Windows desktop utility to manage, classify, preset, and export Windows Defender exclusions for paths, extensions, and processes."
+  }
+}

@@ -1,0 +1,62 @@
+export type Language = 'KO' | 'EN';
+export type ThemeMode = 'dark' | 'light';
+export type ExclusionCategory = 'path' | 'extension' | 'process';
+export type InputMode = 'auto' | ExclusionCategory;
+export type ActiveView = 'exclusions' | 'presets' | 'powershell' | 'activity';
+
+export interface DefenderExclusions {
+  paths: string[];
+  extensions: string[];
+  processes: string[];
+}
+
+export interface DefenderStatus {
+  realTimeProtectionEnabled: boolean;
+  antivirusEnabled: boolean;
+  tamperProtected: boolean;
+  engineVersion: string;
+  signatureVersion: string;
+  lastSynced: string;
+}
+
+export interface ActivityLogItem {
+  id: string;
+  timestamp: string;
+  action: 'add' | 'bulk_add' | 'remove' | 'bulk_remove' | 'clear_all' | 'sync' | 'import' | 'export' | 'preset';
+  summary: string;
+  detail?: string;
+  status: 'success' | 'error';
+}
+
+export interface ExclusionPreset {
+  id: string;
+  name: { KO: string; EN: string };
+  category: { KO: string; EN: string };
+  description: { KO: string; EN: string };
+  paths: string[];
+  extensions: string[];
+  processes: string[];
+}
+
+declare global {
+  const __APP_VERSION__: string;
+
+  interface Window {
+    electron?: {
+      runPowerShell: (command: string) => Promise<{ success: boolean; output?: string; error?: string }>;
+      saveFile: (data: { filename: string; content: string; folder?: string }) => Promise<{ success: boolean; path?: string; error?: string }>;
+      getPath: (name: string) => Promise<string>;
+      showOpenDialog: (options: any) => Promise<{ canceled: boolean; filePaths: string[] }>;
+      showSaveDialog: (options: any) => Promise<{ canceled: boolean; filePath?: string }>;
+      quitApp: () => void;
+      executeSystemAction: (action: string, payload?: any) => Promise<{ success: boolean; output?: string; error?: string; commandUsed?: string }>;
+      checkIsAdmin?: () => Promise<boolean>;
+      restartAsAdmin: () => Promise<{ success: boolean; error?: string }>;
+      minimizeApp: () => void;
+      maximizeApp: () => void;
+      openExternal?: (url: string) => Promise<{ success: boolean; error?: string }>;
+      getAppVersion?: () => Promise<string>;
+      platform: string;
+    };
+  }
+}

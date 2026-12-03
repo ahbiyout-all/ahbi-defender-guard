@@ -1,0 +1,310 @@
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { spawn, execSync } = require('child_process');
+
+app.commandLine.appendSwitch('no-sandbox');
+app.commandLine.appendSwitch('disable-gpu');
+app.disableHardwareAcceleration();
+
+const isDev = !app.isPackaged;
+let appPath = process.cwd();
+try {
+  appPath = process.env.PORTABLE_EXECUTABLE_DIR || (isDev ? process.cwd() : path.dirname(app.getPath('exe')));
+} catch (e) {
+  console.error('Failed to get appPath:', e);
+}
+
+let win;
+
+function getTempPath() {
+  try {
+    const p = app.getPath('temp');
+    if (fs.existsSync(p)) return p;
+  } catch {}
+  return appPath;
+}
+
+function getPowerShellPath() {
+  const paths = [
+    'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe',
+    'X:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
+  ];
+  for (const p of paths) {
+    if (fs.existsSync(p)) return p;
+  }
+  return 'powershell.exe';
+}
+
+function executePowerShell(command) {
+  return new Promise((resolve) => {
+    const fullScript = [
+      '[Console]::InputEncoding = [System.Text.Encoding]::UTF8;',
+      '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
+      '$OutputEncoding = [System.Text.Encoding]::UTF8;',
+      command
+    ].join('\n');
+
+    const tempDir = getTempPath();
+    const tmpFile = path.join(tempDir, `defender_excl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.ps1`);
+
+    try {
+      fs.writeFileSync(tmpFile, '\uFEFF' + fullScript, 'utf8');
+    } catch (writeErr) {
+      resolve({ success: false, error: `Failed to write temp PowerShell script: ${writeErr.message}` });
+      return;
+    }
+
+    let ps;
+    try {
+      ps = spawn(getPowerShellPath(), [
+        '-NoProfile',
+        '-NoLogo',
+        '-ExecutionPolicy', 'Bypass',
+        '-NonInteractive',
+        '-File', tmpFile
+      ], { cwd: fs.existsSync(appPath) ? appPath : process.cwd(), windowsHide: true });
+    } catch (spawnErr) {
+      resolve({ success: false, error: `Failed to spawn PowerShell: ${spawnErr.message}` });
+      return;
+    }
+
+    const stdoutChunks = [];
+    const stderrChunks = [];
+    ps.stdout.on('data', (d) => stdoutChunks.push(d));
+    ps.stderr.on('data', (d) => stderrChunks.push(d));
+
+    const cleanup = () => {
+      try {
+        if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+      } catch {}
+    };
+
+    ps.on('close', (code) => {
+      cleanup();
+      const stdoutBuf = Buffer.concat(stdoutChunks);
+      const stderrBuf = Buffer.concat(stderrChunks);
+      const stdout = stdoutBuf.includes(0x00) ? stdoutBuf.toString('utf16le') : stdoutBuf.toString('utf8');
+      const stderr = stderrBuf.includes(0x00) ? stderrBuf.toString('utf16le') : stderrBuf.toString('utf8');
+      const cleanStderr = stderr.replace(/#< CLIXML[\s\S]*$/, '').trim();
+
+      resolve({
+        success: code === 0 && !stdout.includes('::ERROR::'),
+        output: stdout.trim(),
+        error: cleanStderr
+      });
+    });
+
+    ps.on('error', (err) => {
+      cleanup();
+      resolve({ success: false, error: err.message });
+    });
+  });
+}
+
+function ensureAdministratorPrivileges() {
+  if (process.platform !== 'win32') return true;
+  if (process.argv.includes('--no-elevate') || process.argv.includes('--elevated')) return true;
+
+  let isAdmin = false;
+  try {
+    execSync('net session', { stdio: 'ignore' });
+    isAdmin = true;
+  } catch {
+    isAdmin = false;
+  }
+
+  if (!isAdmin) {
+    try {
+      const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
+      const escapedExe = exePath.replace(/'/g, "''");
+      const forwardArgs = process.argv.slice(1).filter((a) => a !== '--elevated');
+      forwardArgs.push('--elevated');
+      const argList = forwardArgs.map((a) => `'${a.replace(/'/g, "''")}'`).join(', ');
+      const psCommand = `Start-Process -FilePath '${escapedExe}' -ArgumentList @(${argList}) -Verb RunAs`;
+
+      const child = spawn('powershell.exe', [
+        '-NoProfile',
+        '-ExecutionPolicy', 'Bypass',
+        '-WindowStyle', 'Hidden',
+        '-Command', psCommand
+      ], { detached: true, stdio: 'ignore' });
+      child.unref();
+
+      setTimeout(() => {
+        app.quit();
+        process.exit(0);
+      }, 350);
+      return false;
+    } catch (err) {
+      console.warn('Auto-elevation failed, launching in standard mode:', err);
+    }
+  }
+  return true;
+}
+
+function createWindow() {
+  const { screen } = require('electron');
+  const { width: screenWidth, height: screenHeight } = screen.getPrimaryDisplay().workAreaSize;
+
+  win = new BrowserWindow({
+    width: Math.min(1240, screenWidth),
+    height: Math.min(820, screenHeight),
+    minWidth: Math.min(860, screenWidth),
+    minHeight: Math.min(600, screenHeight),
+    title: 'AhBi Defender Guard',
+    autoHideMenuBar: true,
+    backgroundColor: '#020617',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      devTools: isDev
+    }
+  });
+
+  if (isDev) {
+    const devPort = parseInt(process.env.VITE_PORT || process.env.PORT || '3000', 10);
+    const devUrl = `http://localhost:${devPort}`;
+    win.loadURL(devUrl).catch(() => {
+      const indexPath = path.join(__dirname, 'dist/index.html');
+      if (fs.existsSync(indexPath)) win.loadFile(indexPath);
+    });
+  } else {
+    const indexPath = path.join(__dirname, 'dist/index.html');
+    if (fs.existsSync(indexPath)) win.loadFile(indexPath);
+  }
+}
+
+app.whenReady().then(() => {
+  if (!ensureAdministratorPrivileges()) return;
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+ipcMain.handle('show-open-dialog', async (_event, options) => {
+  return await dialog.showOpenDialog(win, options);
+});
+
+ipcMain.handle('show-save-dialog', async (_event, options) => {
+  return await dialog.showSaveDialog(win, options);
+});
+
+ipcMain.handle('save-file', async (_event, { filename, content, folder }) => {
+  try {
+    const baseDir = folder && path.isAbsolute(folder) ? folder : app.getPath('desktop');
+    if (!fs.existsSync(baseDir)) fs.mkdirSync(baseDir, { recursive: true });
+    const fullPath = path.join(baseDir, filename);
+    fs.writeFileSync(fullPath, '\uFEFF' + content, 'utf8');
+    return { success: true, path: fullPath };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('get-path', async (_event, name) => {
+  if (name === 'portable-file') return process.env.PORTABLE_EXECUTABLE_FILE || null;
+  return app.getPath(name);
+});
+
+ipcMain.handle('check-is-admin', async () => {
+  if (process.platform !== 'win32') return true;
+  try {
+    execSync('net session', { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+ipcMain.handle('restart-as-admin', async () => {
+  const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
+  const escapedExe = exePath.replace(/'/g, "''");
+  const psCommand = !app.isPackaged
+    ? `Start-Process -FilePath '${escapedExe}' -ArgumentList @('${__dirname.replace(/'/g, "''")}') -Verb RunAs`
+    : `Start-Process -FilePath '${escapedExe}' -Verb RunAs`;
+
+  try {
+    const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psCommand], {
+      detached: true,
+      stdio: 'ignore'
+    });
+    child.unref();
+    setTimeout(() => app.quit(), 800);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.on('app-quit', () => app.quit());
+ipcMain.on('app-minimize', () => win?.minimize());
+ipcMain.on('app-toggle-maximize', () => {
+  if (win) {
+    if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+  }
+});
+
+ipcMain.handle('run-powershell', async (_event, command) => {
+  return executePowerShell(command);
+});
+
+ipcMain.handle('get-app-version', async () => app.getVersion());
+
+ipcMain.handle('open-external', async (_event, rawUrl) => {
+  try {
+    const parsed = new URL(String(rawUrl || ''));
+    const allowedHosts = new Set([
+      'github.com',
+      'objects.githubusercontent.com',
+      'github-releases.githubusercontent.com',
+      'ahbiyoutvibe.blogspot.com',
+      'cisnet.co.kr',
+      'www.cisnet.co.kr'
+    ]);
+    if (parsed.protocol !== 'https:' || !allowedHosts.has(parsed.hostname.toLowerCase())) {
+      return { success: false, error: 'Blocked external URL host or protocol.' };
+    }
+    await shell.openExternal(parsed.toString());
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err?.message || String(err) };
+  }
+});
+
+ipcMain.handle('execute-system-action', async (_event, { action, payload }) => {
+  const allowedActions = new Set([
+    'defender-get-exclusions',
+    'defender-get-status',
+    'defender-add-exclusion',
+    'defender-remove-exclusion',
+    'defender-bulk-add',
+    'defender-bulk-remove',
+    'defender-clear-all'
+  ]);
+
+  if (!allowedActions.has(action)) {
+    return { success: false, error: `Unsupported action: ${action}` };
+  }
+
+  let command = '';
+  if (payload?.cmd?.ps && typeof payload.cmd.ps === 'string') {
+    command = payload.cmd.ps;
+  } else if (typeof payload?.cmd === 'string') {
+    command = payload.cmd;
+  }
+
+  if (!command) {
+    return { success: false, error: `Missing command payload for action: ${action}` };
+  }
+
+  return executePowerShell(command);
+});
