@@ -60,6 +60,12 @@ export const systemApi = {
     return isTauri() || (typeof window !== 'undefined' && Boolean(window.electron));
   },
 
+  getRuntimeFlavor: (): 'tauri' | 'electron' | 'web' => {
+    if (isTauri()) return 'tauri';
+    if (typeof window !== 'undefined' && Boolean(window.electron)) return 'electron';
+    return 'web';
+  },
+
   runPowerShell: async (script: string): Promise<{ success: boolean; output?: string; error?: string }> => {
     if (isTauri()) {
       try {
@@ -248,6 +254,15 @@ export const systemApi = {
     const { isSafeExternalUrl } = await import('./updaterService');
     if (!isSafeExternalUrl(url)) return false;
 
+    if (isTauri()) {
+      try {
+        const res = await invoke<{ success: boolean }>('open_external', { url });
+        if (res?.success) return true;
+      } catch {
+        // fallback below
+      }
+    }
+
     if (typeof window !== 'undefined' && window.electron?.openExternal) {
       const res = await window.electron.openExternal(url);
       if (res?.success) return true;
@@ -268,6 +283,14 @@ export const systemApi = {
   },
 
   getRuntimeAppVersion: async (): Promise<string | null> => {
+    if (isTauri()) {
+      try {
+        const ver = await invoke<string>('get_app_version');
+        if (typeof ver === 'string' && ver.trim()) return ver.trim();
+      } catch {
+        return null;
+      }
+    }
     if (typeof window !== 'undefined' && window.electron?.getAppVersion) {
       try {
         return await window.electron.getAppVersion();

@@ -46,6 +46,7 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [listError, setListError] = useState('');
 
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
@@ -202,6 +203,7 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
   };
 
   const handleRemoveSingle = async (row: FlatRow) => {
+    setListError('');
     setBusyAction(`remove:${row.id}`);
     try {
       const res = await systemApi.executeSystemAction('defender-remove-exclusion', {
@@ -223,11 +225,13 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
         });
         await onRefresh();
       } else {
+        const msg = res.error || res.output?.replace(/^::ERROR::/, '') || (lang === 'KO' ? '예외 제거 실패' : 'Removal failed');
+        setListError(msg);
         addActivityLog({
           action: 'remove',
           summary:
             lang === 'KO' ? `예외 제거 실패: ${row.value}` : `Failed to remove: ${row.value}`,
-          detail: res.error,
+          detail: msg,
           status: 'error'
         });
       }
@@ -240,6 +244,7 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
     const mode = confirmState.mode;
     setConfirmState({ open: false, mode: 'selected' });
 
+    setListError('');
     if (mode === 'all') {
       setBusyAction('clear_all');
       try {
@@ -256,10 +261,12 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
           });
           await onRefresh();
         } else {
+          const msg = res.error || res.output?.replace(/^::ERROR::/, '') || (lang === 'KO' ? '전체 초기화 실패' : 'Clear all failed');
+          setListError(msg);
           addActivityLog({
             action: 'clear_all',
             summary: lang === 'KO' ? '전체 초기화 실패' : 'Failed to clear all exclusions',
-            detail: res.error,
+            detail: msg,
             status: 'error'
           });
         }
@@ -295,10 +302,12 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
         });
         await onRefresh();
       } else {
+        const msg = res.error || res.output?.replace(/^::ERROR::/, '') || (lang === 'KO' ? '선택 항목 삭제 실패' : 'Bulk removal failed');
+        setListError(msg);
         addActivityLog({
           action: 'bulk_remove',
           summary: lang === 'KO' ? '선택 항목 삭제 실패' : 'Failed to remove selected exclusions',
-          detail: res.error,
+          detail: msg,
           status: 'error'
         });
       }
@@ -666,6 +675,23 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
               })}
             </div>
           </div>
+
+          {listError && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <span className="truncate">{listError}</span>
+              <button
+                type="button"
+                onClick={() => setListError('')}
+                className="shrink-0 text-rose-500 hover:text-rose-700 dark:hover:text-rose-200 cursor-pointer"
+                aria-label="Dismiss error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Table Header */}

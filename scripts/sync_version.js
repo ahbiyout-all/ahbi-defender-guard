@@ -52,5 +52,10 @@ updateMarkdownVersion(
   /^(\*\*버전\*\*:\s*v)[^\s\r\n]+/m,
   `$1${version}`
 );
+updateMarkdownVersion(
+  'docs/APP_SPECIFICATION.md',
+  /^(\*\*버전\*\*:\s*v)[^\s\r\n]+/m,
+  `$1${version}`
+);
 
 console.log(`[sync_version] Synchronized all project manifests to v${version}`);

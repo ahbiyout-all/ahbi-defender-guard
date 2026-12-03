@@ -45,6 +45,10 @@ const App: React.FC = () => {
   } = useAppStore();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const didInitRef = useRef(false);
+  const langRef = useRef(lang);
+  langRef.current = lang;
+
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [appVersion, setAppVersion] = useState<string>(APP_VERSION);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
@@ -58,6 +62,7 @@ const App: React.FC = () => {
 
   const fetchExclusions = useCallback(
     async (recordLog = false) => {
+      const currentLang = langRef.current;
       setLoadingExclusions(true);
       try {
         const [exclRes, statusRes] = await Promise.all([
@@ -79,10 +84,25 @@ const App: React.FC = () => {
             addActivityLog({
               action: 'sync',
               summary:
-                lang === 'KO'
+                currentLang === 'KO'
                   ? `디펜더 예외 목록 동기화 완료 (${total}건)`
                   : `Synced Defender exclusions (${total} entries)`,
               status: 'success'
+            });
+          }
+        } else if (!exclRes.success) {
+          const errMsg = exclRes.error || exclRes.output?.replace(/^::ERROR::/, '') || 'Unknown error';
+          setStatusNotice(
+            currentLang === 'KO'
+              ? `디펜더 동기화 실패: ${errMsg}`
+              : `Defender sync failed: ${errMsg}`
+          );
+          if (recordLog) {
+            addActivityLog({
+              action: 'sync',
+              summary: currentLang === 'KO' ? '디펜더 동기화 실패' : 'Defender sync failed',
+              detail: errMsg,
+              status: 'error'
             });
           }
         }
@@ -109,7 +129,7 @@ const App: React.FC = () => {
         if (recordLog) {
           addActivityLog({
             action: 'sync',
-            summary: lang === 'KO' ? '디펜더 동기화 실패' : 'Defender sync failed',
+            summary: currentLang === 'KO' ? '디펜더 동기화 실패' : 'Defender sync failed',
             detail: err?.message || String(err),
             status: 'error'
           });
@@ -118,34 +138,33 @@ const App: React.FC = () => {
         setLoadingExclusions(false);
       }
     },
-    [setLoadingExclusions, setExclusions, setDefenderStatus, addActivityLog, lang]
+    [setLoadingExclusions, setExclusions, setDefenderStatus, addActivityLog]
   );
 
-  const runUpdateCheck = useCallback(
-    async (manual: boolean) => {
-      setCheckingUpdate(true);
-      try {
-        const runtimeVer = await systemApi.getRuntimeAppVersion();
-        const activeVer = runtimeVer || appVersion;
-        if (runtimeVer && runtimeVer !== appVersion) {
-          setAppVersion(runtimeVer);
-        }
-        const res = await checkForUpdates(activeVer);
-        setUpdateResult(res);
-
-        if (manual) {
-          setUpdateModalOpen(true);
-        } else if (res.hasUpdate && res.latestVersion !== getSkippedVersion()) {
-          setUpdateModalOpen(true);
-        }
-      } finally {
-        setCheckingUpdate(false);
+  const runUpdateCheck = useCallback(async (manual: boolean) => {
+    setCheckingUpdate(true);
+    try {
+      const runtimeVer = await systemApi.getRuntimeAppVersion();
+      const activeVer = runtimeVer || APP_VERSION;
+      if (runtimeVer) {
+        setAppVersion(runtimeVer);
       }
-    },
-    [appVersion]
-  );
+      const res = await checkForUpdates(activeVer, systemApi.getRuntimeFlavor());
+      setUpdateResult(res);
+
+      if (manual) {
+        setUpdateModalOpen(true);
+      } else if (res.hasUpdate && res.latestVersion !== getSkippedVersion()) {
+        setUpdateModalOpen(true);
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, []);
 
   useEffect(() => {
+    if (didInitRef.current) return;
+    didInitRef.current = true;
     fetchExclusions(false);
     systemApi.checkIsAdmin().then(setIsAdmin).catch(() => setIsAdmin(true));
     runUpdateCheck(false);
@@ -197,8 +216,18 @@ const App: React.FC = () => {
         parsed = parseExclusionTxt(text);
       }
 
-      const count = parsed.paths.length + parsed.extensions.length + parsed.processes.length;
-      if (count === 0) {
+      const existingPaths = new Set(exclusions.paths.map((p) => p.toLowerCase()));
+      const existingExts = new Set(exclusions.extensions.map((e) => e.toLowerCase()));
+      const existingProcs = new Set(exclusions.processes.map((pr) => pr.toLowerCase()));
+
+      const newOnly: DefenderExclusions = {
+        paths: parsed.paths.filter((p) => !existingPaths.has(p.toLowerCase())),
+        extensions: parsed.extensions.filter((e) => !existingExts.has(e.toLowerCase())),
+        processes: parsed.processes.filter((pr) => !existingProcs.has(pr.toLowerCase()))
+      };
+
+      const totalParsed = parsed.paths.length + parsed.extensions.length + parsed.processes.length;
+      if (totalParsed === 0) {
         setStatusNotice(
           lang === 'KO'
             ? '파일에서 가져올 예외 항목을 찾지 못했습니다.'
@@ -207,12 +236,23 @@ const App: React.FC = () => {
         return;
       }
 
-      const res = await systemApi.executeSystemAction('defender-bulk-add', parsed);
-      if (res.success) {
+      const count = newOnly.paths.length + newOnly.extensions.length + newOnly.processes.length;
+      if (count === 0) {
         setStatusNotice(
           lang === 'KO'
-            ? `${file.name}에서 ${count}개 예외 항목을 가져왔습니다.`
-            : `Imported ${count} exclusion entries from ${file.name}.`
+            ? `${file.name}의 모든 항목(${totalParsed}건)이 이미 등록되어 있습니다.`
+            : `All ${totalParsed} entries in ${file.name} are already registered.`
+        );
+        return;
+      }
+
+      const res = await systemApi.executeSystemAction('defender-bulk-add', newOnly);
+      if (res.success) {
+        const skipped = totalParsed - count;
+        setStatusNotice(
+          lang === 'KO'
+            ? `${file.name}에서 ${count}개 예외 항목을 가져왔습니다.${skipped > 0 ? ` (중복 ${skipped}건 건너뜀)` : ''}`
+            : `Imported ${count} entries from ${file.name}.${skipped > 0 ? ` (${skipped} duplicates skipped)` : ''}`
         );
         addActivityLog({
           action: 'import',

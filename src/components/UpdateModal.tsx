@@ -146,10 +146,18 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            {result?.assetName && (
-              <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
-                {lang === 'KO' ? '설치 파일: ' : 'Installer: '}
-                {result.assetName}
+            {(result?.assetName || result?.publishedAt) && (
+              <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                {result?.assetName && (
+                  <span>
+                    {lang === 'KO' ? '설치 파일: ' : 'Installer: '}
+                    {result.assetName}
+                  </span>
+                )}
+                {result?.assetName && result?.publishedAt && <span aria-hidden="true"> · </span>}
+                {result?.publishedAt && (
+                  <span>{new Date(result.publishedAt).toISOString().slice(0, 10)}</span>
+                )}
               </div>
             )}
           </div>

@@ -2,6 +2,15 @@
 
 !macro customInit
   ${Unless} ${Silent}
+    StrCpy $R1 ""
+    ReadRegStr $R1 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" "InstallLocation"
+    ${If} $R1 == ""
+      ReadRegStr $R1 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" "InstallLocation"
+    ${EndIf}
+    ${If} $R1 == ""
+      ReadRegStr $R1 HKLM "Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" "InstallLocation"
+    ${EndIf}
+
     ReadRegStr $R0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" "UninstallString"
     ${If} $R0 == ""
       ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" "UninstallString"
@@ -11,10 +20,7 @@
     ${EndIf}
 
     ${If} $R0 != ""
-      ReadRegStr $R1 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" "InstallLocation"
-      ${If} $R1 == ""
-        ReadRegStr $R1 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" "InstallLocation"
-      ${EndIf}
+    ${OrIf} ${FileExists} "$INSTDIR\AhBi-Defender-Guard.exe"
       ${If} $R1 == ""
         StrCpy $R1 "$INSTDIR"
       ${EndIf}
@@ -23,12 +29,16 @@
       Abort
 
       _UninstallExisting:
-        DetailPrint "Removing existing AhBi Defender Guard installation..."
-        ExecWait '"$R0" /S _?=$R1'
+        ${If} ${FileExists} "$R1\Uninstall AhBi-Defender-Guard.exe"
+          ExecWait '"$R1\Uninstall AhBi-Defender-Guard.exe" /S _?=$R1'
+        ${ElseIf} $R0 != ""
+          ExecWait '$R0 /S _?=$R1'
+        ${EndIf}
+        Sleep 500
         Goto _ContinueInstall
 
       _OverwriteExisting:
-        DetailPrint "Overwriting existing AhBi Defender Guard installation..."
+        ; Proceed with overwrite install
     ${EndIf}
   ${EndUnless}
 
@@ -37,7 +47,7 @@
 
 !macro customInstall
   DetailPrint "Registering Windows Firewall rules silently..."
-  ; Remove previous rules matching base name or current versioned name before registering
+  ; Clean stale base or current versioned rules
   nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="AhBi Defender Guard"'
   Pop $0
   Pop $1

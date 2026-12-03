@@ -78,7 +78,10 @@ export interface UpdateCheckResult {
   errorMessage?: string;
 }
 
-export async function checkForUpdates(currentVerOverride?: string): Promise<UpdateCheckResult> {
+export async function checkForUpdates(
+  currentVerOverride?: string,
+  runtimeFlavor: 'tauri' | 'electron' | 'web' = 'electron'
+): Promise<UpdateCheckResult> {
   const currentVersion = normalizeVersion(currentVerOverride || APP_VERSION);
 
   try {
@@ -122,21 +125,22 @@ export async function checkForUpdates(currentVerOverride?: string): Promise<Upda
         : GITHUB_RELEASES_URL;
 
     const assets: any[] = Array.isArray(data?.assets) ? data.assets : [];
+    const safeExeAssets = assets.filter(
+      (a) =>
+        typeof a?.name === 'string' &&
+        /\.exe$/i.test(a.name) &&
+        typeof a?.browser_download_url === 'string' &&
+        isSafeExternalUrl(a.browser_download_url)
+    );
+
     const installerAsset =
-      assets.find(
-        (a) =>
-          typeof a?.name === 'string' &&
-          /setup.*\.exe$/i.test(a.name) &&
-          typeof a?.browser_download_url === 'string' &&
-          isSafeExternalUrl(a.browser_download_url)
-      ) ||
-      assets.find(
-        (a) =>
-          typeof a?.name === 'string' &&
-          /\.exe$/i.test(a.name) &&
-          typeof a?.browser_download_url === 'string' &&
-          isSafeExternalUrl(a.browser_download_url)
-      );
+      runtimeFlavor === 'tauri'
+        ? safeExeAssets.find((a) => /(tauri|x64-setup).*\.exe$/i.test(a.name)) ||
+          safeExeAssets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
+          safeExeAssets[0]
+        : safeExeAssets.find((a) => /setup.*\.exe$/i.test(a.name) && !/tauri/i.test(a.name)) ||
+          safeExeAssets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
+          safeExeAssets[0];
 
     const downloadUrl = installerAsset?.browser_download_url || releaseUrl;
     const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;

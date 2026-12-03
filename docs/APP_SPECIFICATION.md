@@ -1,0 +1,45 @@
+# AhBi Defender Guard 시스템 명세서 (Application Specification)
+
+**버전**: v1.0.0  
+**저장소**: `AhBiYout-all/ahbi-defender-guard`  
+**개발자 / 소속**: AhBiYout · (주)청운정보시스템 ([https://www.cisnet.co.kr](https://www.cisnet.co.kr))
+
+---
+
+## 1. 제품 개요 및 플랫폼 범위
+
+**AhBi Defender Guard**는 Microsoft Defender 바이러스 백신의 검사 예외(`ExclusionPath`, `ExclusionExtension`, `ExclusionProcess`)를 정밀 관리하는 **Windows PC 전용** 데스크톱 및 웹 미리보기 애플리케이션입니다.
+
+- **지원 런타임**: Windows 10 / Windows 11 (Electron, Tauri) 및 브라우저 미리보기(Web `localStorage` 영구 저장 폴백)
+- **미지원 플랫폼**: Microsoft Defender (`MpPreference`) 정책이 존재하지 않는 Android(APK) 및 iOS 환경은 지원 대상에서 제외됩니다.
+
+---
+
+## 2. 아키텍처 구성
+
+| 계층 | 주요 모듈 | 역할 |
+| :--- | :--- | :--- |
+| **UI / 상태 관리** | `src/App.tsx`, `src/store/useAppStore.ts`, `src/components/*` | 4개 작업 뷰(`예외 관리`, `추천 프리셋`, `스크립트 / 백업`, `작업 기록`), 다국어(KO/EN), 라이트/다크 테마, 작업 이력 관리 |
+| **분류 및 보안 유틸리티** | `src/utils/exclusionClassifier.ts`, `src/utils/security.ts` | 경로·확장자(`*.ext` 포함)·프로세스 자동 분류, 대소문자 무시 중복 제거, 제어문자/스마트 따옴표/PowerShell 특수문자 이스케이프 |
+| **PowerShell 명령 생성** | `src/services/powerShellCommands.ts` | `Get-MpPreference`, `Get-MpComputerStatus`, `Add-MpPreference`, `Remove-MpPreference` 생성 및 `try/catch -ErrorAction Stop` 오류 전파 |
+| **런타임 브릿지** | `src/services/systemApi.ts`, `main.js`, `preload.js`, `src-tauri/src/*` | Electron IPC, Tauri v2 Command(`run_powershell`, `open_external`, `get_app_version`, `check_is_admin`), 브라우저 `localStorage` 폴백 통합 제어 |
+| **Tauri 권한 및 매니페스트** | `src-tauri/capabilities/default.json`, `src-tauri/build.rs`, `src-tauri/admin.manifest` | Tauri v2 코어/다이얼로그 권한 부여 및 Windows `requireAdministrator` 매니페스트 내장 |
+| **실시간 자동 업데이터** | `src/services/updaterService.ts`, `src/components/UpdateModal.tsx` | GitHub Releases API 최신 버전 SemVer 비교, 런타임(Electron/Tauri)별 설치 에셋 매칭, 새 버전 알림 팝업 자동 실행 |
+
+---
+
+## 3. 보안 및 입력 검증 규칙
+
+1. **PowerShell 이스케이프**: `sanitizeForPowerShell()`은 `\r`, `\n`, `\0` 등 제어문자를 제거하고 스마트 따옴표를 정규화한 뒤 `` ` ``, `"`, `$` 문자를 이스케이프합니다.
+2. **외부 URL 화이트리스트**: `updaterService.ts`, Electron `main.js`(`open-external`), Tauri `src-tauri/src/lib.rs`(`open_external`) 모두 `https:` 프로토콜과 허용된 공식 도메인(`github.com`, `objects.githubusercontent.com`, `github-releases.githubusercontent.com`, `ahbiyoutvibe.blogspot.com`, `cisnet.co.kr`)만 허용합니다.
+3. **IPC 액션 허용 목록**: Electron `execute-system-action`은 정의된 7종의 `defender-*` 액션만 실행하며, Tauri `save_file`은 파일명 경로 이탈을 차단합니다.
+4. **개인정보 보호**: 코드베이스 및 버전 관리 내역에 개인 이메일 및 비밀키가 포함되지 않도록 `.gitignore`와 로컬 푸시 검증 스크립트로 차단합니다.
+
+---
+
+## 4. 배포 및 인스톨러 규격 (`package.json` / `src-tauri/tauri.conf.json` / `build/*.nsh`)
+
+- **Electron Unpacked Multi-File 설치**: `asar: false` 설정으로 설치 경로에 개별 파일 구조로 배포되며, 번들 불필요 파일(`src/`, `docs/`, `node_modules/`, `*.md`, `*.txt`) 및 포터블 빌드는 제외됩니다.
+- **Tauri 네이티브 데스크톱 앱**: `AhBi-Defender-Guard.exe` 단일 네이티브 바이너리 + WebView2 기반으로 동작하며 `build/tauri-installer-hooks.nsh`를 통해 동일한 NSIS 설치·방화벽 정책을 적용합니다.
+- **기존 설치 처리**: 대화형 설치 시 기존 설치가 감지되면 `[제거 후 설치 / 덮어쓰기 / 취소]`를 확인하고, 무인 설치(`/S`) 시 중단 없이 진행합니다.
+- **방화벽 규칙 자동 등록**: 설치 시 기본 앱 이름(`AhBi Defender Guard`)과 버전 포함 이름(`AhBi Defender Guard v<VERSION>`)의 인바운드/아웃바운드 허용 규칙을 Windows 방화벽에 조용히 등록하고 제거 시 함께 정리합니다.

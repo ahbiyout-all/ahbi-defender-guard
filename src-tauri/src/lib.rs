@@ -1,7 +1,11 @@
+use std::path::Path;
 use std::process::Command;
-use std::os::windows::process::CommandExt;
 use tauri::command;
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 #[derive(serde::Serialize)]
@@ -9,6 +13,29 @@ struct CommandResult {
     success: bool,
     output: Option<String>,
     error: Option<String>,
+}
+
+fn is_allowed_external_url(raw_url: &str) -> bool {
+    let trimmed = raw_url.trim();
+    if !trimmed.starts_with("https://") {
+        return false;
+    }
+    let after_scheme = &trimmed["https://".len()..];
+    let host_part = after_scheme
+        .split(&['/', '?', '#'][..])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+
+    matches!(
+        host_part.as_str(),
+        "github.com"
+            | "objects.githubusercontent.com"
+            | "github-releases.githubusercontent.com"
+            | "ahbiyoutvibe.blogspot.com"
+            | "cisnet.co.kr"
+            | "www.cisnet.co.kr"
+    )
 }
 
 #[command]
@@ -21,7 +48,7 @@ async fn run_powershell(script: String) -> CommandResult {
         script
     );
 
-    use base64::{Engine as _, engine::general_purpose};
+    use base64::{engine::general_purpose, Engine as _};
     let utf16: Vec<u16> = full_script.encode_utf16().collect();
     let mut utf16_bytes = Vec::with_capacity(utf16.len() * 2);
     for &u in &utf16 {
@@ -38,11 +65,19 @@ async fn run_powershell(script: String) -> CommandResult {
 
     let mut output = None;
     for path in ps_paths.iter() {
-        if let Ok(out) = Command::new(path)
-            .creation_flags(CREATE_NO_WINDOW)
-            .args(&["-NoProfile", "-ExecutionPolicy", "Bypass", "-NonInteractive", "-EncodedCommand", &encoded_command])
-            .output()
-        {
+        let mut cmd = Command::new(path);
+        #[cfg(windows)]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-NonInteractive",
+            "-EncodedCommand",
+            &encoded_command,
+        ]);
+
+        if let Ok(out) = cmd.output() {
             output = Some(out);
             break;
         }
@@ -50,7 +85,7 @@ async fn run_powershell(script: String) -> CommandResult {
 
     match output {
         Some(output) => {
-            let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+            let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
             let stderr = String::from_utf8_lossy(&output.stderr).to_string();
             let clean_stderr = if let Some(idx) = stderr.find("#< CLIXML") {
                 stderr[..idx].trim().to_string()
@@ -58,17 +93,31 @@ async fn run_powershell(script: String) -> CommandResult {
                 stderr.trim().to_string()
             };
 
+            let marker_error = stdout
+                .lines()
+                .find_map(|line| line.trim().strip_prefix("::ERROR::"))
+                .map(|msg| msg.trim().to_string());
+
+            let has_marker_err = marker_error.is_some();
+            let error = marker_error.or_else(|| {
+                if clean_stderr.is_empty() {
+                    None
+                } else {
+                    Some(clean_stderr)
+                }
+            });
+
             CommandResult {
-                success: output.status.success() && !stdout.contains("::ERROR::"),
+                success: output.status.success() && !has_marker_err,
                 output: if stdout.is_empty() { None } else { Some(stdout) },
-                error: if clean_stderr.is_empty() { None } else { Some(clean_stderr) },
+                error,
             }
         }
         None => CommandResult {
             success: false,
             output: None,
             error: Some("PowerShell executable not found on this system.".to_string()),
-        }
+        },
     }
 }
 
@@ -83,8 +132,19 @@ async fn get_path(name: String) -> Result<String, String> {
             }
             Ok("C:\\".to_string())
         }
-        "exe" => Ok(std::env::current_exe().unwrap_or_default().to_string_lossy().into_owned()),
-        _ => Ok("".to_string()),
+        "desktop" => {
+            if let Some(user_dirs) = directories::UserDirs::new() {
+                if let Some(desktop_dir) = user_dirs.desktop_dir() {
+                    return Ok(desktop_dir.to_string_lossy().into_owned());
+                }
+            }
+            Ok("C:\\".to_string())
+        }
+        "exe" => Ok(std::env::current_exe()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()),
+        _ => Ok(String::new()),
     }
 }
 
@@ -93,9 +153,28 @@ async fn save_file(filename: String, content: String, folder: Option<String>) ->
     use std::fs;
     use std::path::PathBuf;
 
+    let safe_name = match Path::new(&filename).file_name().and_then(|n| n.to_str()) {
+        Some(n) if !n.trim().is_empty() => n.trim().to_string(),
+        _ => {
+            return CommandResult {
+                success: false,
+                output: None,
+                error: Some("Invalid filename.".to_string()),
+            }
+        }
+    };
+
     let mut path = PathBuf::new();
     if let Some(f) = folder {
-        path.push(f);
+        let p = PathBuf::from(&f);
+        if !p.is_absolute() {
+            return CommandResult {
+                success: false,
+                output: None,
+                error: Some("Folder path must be absolute.".to_string()),
+            };
+        }
+        path.push(p);
     } else if let Some(user_dirs) = directories::UserDirs::new() {
         if let Some(doc_dir) = user_dirs.document_dir() {
             path.push(doc_dir);
@@ -104,12 +183,16 @@ async fn save_file(filename: String, content: String, folder: Option<String>) ->
 
     if !path.exists() {
         if let Err(e) = fs::create_dir_all(&path) {
-            return CommandResult { success: false, output: None, error: Some(e.to_string()) };
+            return CommandResult {
+                success: false,
+                output: None,
+                error: Some(e.to_string()),
+            };
         }
     }
 
-    path.push(filename);
-    match fs::write(&path, content) {
+    path.push(safe_name);
+    match fs::write(&path, format!("\u{FEFF}{}", content)) {
         Ok(_) => CommandResult {
             success: true,
             output: Some(path.to_string_lossy().into_owned()),
@@ -129,7 +212,7 @@ async fn check_is_admin() -> bool {
     {
         if let Ok(output) = Command::new("cmd.exe")
             .creation_flags(CREATE_NO_WINDOW)
-            .args(&["/c", "net session"])
+            .args(["/c", "net session"])
             .output()
         {
             return output.status.success();
@@ -144,10 +227,18 @@ async fn restart_as_admin() -> CommandResult {
     {
         if let Ok(exe_path) = std::env::current_exe() {
             let exe_str = exe_path.to_string_lossy().to_string();
-            let ps_script = format!("Start-Process -FilePath '{}' -Verb RunAs", exe_str.replace("'", "''"));
+            let ps_script = format!("Start-Process -FilePath '{}' -Verb RunAs", exe_str.replace('\'', "''"));
             let _ = Command::new("powershell.exe")
                 .creation_flags(CREATE_NO_WINDOW)
-                .args(&["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", &ps_script])
+                .args([
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-Command",
+                    &ps_script,
+                ])
                 .spawn();
             std::process::exit(0);
         }
@@ -156,6 +247,60 @@ async fn restart_as_admin() -> CommandResult {
         success: true,
         output: Some("Restarting as admin...".to_string()),
         error: None,
+    }
+}
+
+#[command]
+async fn get_app_version(app: tauri::AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[command]
+async fn open_external(url: String) -> CommandResult {
+    if !is_allowed_external_url(&url) {
+        return CommandResult {
+            success: false,
+            output: None,
+            error: Some("Blocked external URL host or protocol.".to_string()),
+        };
+    }
+
+    #[cfg(windows)]
+    {
+        let escaped = url.replace('\'', "''");
+        let res = Command::new("powershell.exe")
+            .creation_flags(CREATE_NO_WINDOW)
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &format!("Start-Process -FilePath '{}'", escaped),
+            ])
+            .spawn();
+
+        return match res {
+            Ok(_) => CommandResult {
+                success: true,
+                output: Some(url),
+                error: None,
+            },
+            Err(e) => CommandResult {
+                success: false,
+                output: None,
+                error: Some(e.to_string()),
+            },
+        };
+    }
+
+    #[cfg(not(windows))]
+    {
+        CommandResult {
+            success: false,
+            output: None,
+            error: Some("External launcher is only supported on Windows.".to_string()),
+        }
     }
 }
 
@@ -174,6 +319,8 @@ pub fn run() {
             save_file,
             check_is_admin,
             restart_as_admin,
+            get_app_version,
+            open_external,
             quit_app
         ])
         .setup(|app| {
@@ -184,6 +331,7 @@ pub fn run() {
             )
             .title("AhBi Defender Guard")
             .inner_size(1240.0, 820.0)
+            .min_inner_size(860.0, 600.0)
             .build()?;
             Ok(())
         })

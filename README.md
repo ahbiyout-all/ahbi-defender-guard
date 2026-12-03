@@ -13,9 +13,10 @@
 - **가져오기 / 내보내기 & PowerShell 복원 스크립트**: `.txt` 및 `.json` 형식의 예외 목록 가져오기/내보내기 및 실시간 `Add-MpPreference` `.ps1` 복원 스크립트를 생성합니다.
 - **GitHub Releases 실시간 자동 업데이트**: 실행 시 `AhBiYout-all/ahbi-defender-guard` 최신 릴리스를 확인하여 새 버전이 있을 경우 업데이트 알림 팝업(버전 비교, 릴리스 경로, 업데이트 버튼)을 자동으로 실행합니다.
 
-## 설치 및 무인 설치 (Windows Installer)
+## 설치 및 무인 설치 (Windows Installer · Electron & Tauri)
 
-- **폴더 풀림(Unpacked Multi-File) 설치**: `asar` 압축 없이 개별 파일 구조로 설치되며 불필요한 문서나 포터블 파일은 포함되지 않습니다.
+- **지원 런타임**: Electron (`npm run electron:dev` / `npm run electron:build`) 및 Tauri v2 초경량 네이티브 데스크톱 (`npm run tauri:dev` / `npm run tauri:build`)을 모두 지원합니다.
+- **폴더 풀림(Unpacked Multi-File) 설치**: Electron 배포는 `asar` 압축 없이 개별 파일 구조로 설치되며 불필요한 문서나 포터블 파일은 포함되지 않습니다.
 - **기존 설치 감지**: 설치 시 기존 버전이 설치되어 있으면 제거 후 설치 / 덮어쓰기 / 취소를 선택할 수 있습니다.
 - **무인 설치(Silent Install) 지원**: `AhBi-Defender-Guard-Setup-<version>.exe /S` (선택 경로 지정: `/D=C:\Path`)
 - **방화벽 자동 등록**: 설치 시 기본 앱 이름(`AhBi Defender Guard`)과 버전 포함 이름(`AhBi Defender Guard v<version>`) 두 규칙을 Windows 방화벽에 조용히 등록합니다.

@@ -11,9 +11,14 @@ const escapeHtml = (str: string): string => {
 };
 
 let previousFocus: HTMLElement | null = null;
+let keydownCleanup: (() => void) | null = null;
 
 export const WinpeDialog = {
   _cleanup: () => {
+    if (keydownCleanup) {
+      keydownCleanup();
+      keydownCleanup = null;
+    }
     const existing = document.getElementById('app-dialog-root');
     if (existing) existing.remove();
     if (previousFocus && typeof previousFocus.focus === 'function') {
@@ -31,7 +36,7 @@ export const WinpeDialog = {
     previousFocus = document.activeElement as HTMLElement | null;
     const root = document.createElement('div');
     root.id = 'app-dialog-root';
-    root.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs font-sans';
+    root.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs font-sans';
     return root;
   },
 
@@ -119,6 +124,15 @@ export const WinpeDialog = {
         resolve({ canceled: true, filePaths: [] });
       };
 
+      const onWindowKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeWithCancel();
+        }
+      };
+      window.addEventListener('keydown', onWindowKeyDown);
+      keydownCleanup = () => window.removeEventListener('keydown', onWindowKeyDown);
+
       const submitSelection = () => {
         if (isDirectoryOnly) {
           WinpeDialog._cleanup();
@@ -154,25 +168,29 @@ export const WinpeDialog = {
           }
         }
 
+        const isDriveRoot = !currentPath.includes('\\');
+
         root.innerHTML = `
-          <div role="dialog" aria-modal="true" class="w-full max-w-2xl h-[440px] rounded-xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl overflow-hidden flex flex-col">
-            <div class="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+          <div role="dialog" aria-modal="true" class="w-full max-w-2xl h-[440px] rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl overflow-hidden flex flex-col">
+            <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <span class="text-sm font-semibold">${escapeHtml(title)}</span>
-              <button id="explorer-close" class="text-slate-400 hover:text-white px-2 py-1 rounded text-xs cursor-pointer">✕</button>
+              <button id="explorer-close" class="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white px-2 py-1 rounded text-xs cursor-pointer">✕</button>
             </div>
-            <div class="p-2.5 bg-slate-900 border-b border-slate-800 flex items-center gap-2 text-xs">
-              <button id="explorer-up" class="px-2.5 py-1.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">${lang === 'KO' ? '상위' : 'Up'}</button>
-              <input id="explorer-address" type="text" value="${escapeHtml(currentPath)}" class="flex-1 px-3 py-1.5 rounded-md border border-slate-700 bg-slate-950 font-mono text-xs text-slate-100 focus:outline-none focus:border-emerald-500" />
-              <button id="explorer-go" class="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer">${lang === 'KO' ? '이동' : 'Go'}</button>
+            <div class="p-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 text-xs">
+              <button id="explorer-up" ${isDriveRoot ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 text-slate-700 dark:text-slate-200 cursor-pointer">${lang === 'KO' ? '상위' : 'Up'}</button>
+              <input id="explorer-address" type="text" value="${escapeHtml(currentPath)}" class="flex-1 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500" />
+              <button id="explorer-go" class="px-3 py-1.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">${lang === 'KO' ? '이동' : 'Go'}</button>
             </div>
             <div class="flex-1 flex min-h-0">
-              <div class="w-40 border-r border-slate-800 bg-slate-950/60 p-2 space-y-1 text-xs">
-                <button data-path="C:\\Projects" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-800 text-slate-300 cursor-pointer">C:\\Projects</button>
-                <button data-path="C:\\Program Files" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-800 text-slate-300 cursor-pointer">Program Files</button>
-                <button data-path="C:\\Users\\Developer" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-800 text-slate-300 cursor-pointer">Developer</button>
-                <button data-path="D:\\Tools" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-800 text-slate-300 cursor-pointer">D:\\Tools</button>
+              <div class="w-40 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-2 space-y-1 text-xs">
+                <button data-path="C:" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">C:\\</button>
+                <button data-path="C:\\Projects" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">C:\\Projects</button>
+                <button data-path="C:\\Program Files" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">Program Files</button>
+                <button data-path="C:\\Users\\Developer" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">Developer</button>
+                <button data-path="D:" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">D:\\</button>
+                <button data-path="D:\\Tools" class="explorer-link w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">D:\\Tools</button>
               </div>
-              <div class="flex-1 overflow-y-auto divide-y divide-slate-800/60 bg-slate-950/30">
+              <div class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-950/30">
                 ${
                   items.length === 0
                     ? `<div class="p-8 text-center text-xs text-slate-500">${lang === 'KO' ? '항목이 없습니다. 상단 경로를 직접 입력할 수도 있습니다.' : 'Empty directory. You can type a custom path above.'}</div>`
@@ -181,10 +199,10 @@ export const WinpeDialog = {
                           const selected = selectedItemName === item.name;
                           return `
                             <div data-name="${escapeHtml(item.name)}" data-type="${item.type}" class="explorer-row flex items-center justify-between px-4 py-2 text-xs cursor-pointer ${
-                              selected ? 'bg-emerald-600/20 text-emerald-300 font-medium' : 'hover:bg-slate-800/60 text-slate-200'
+                              selected ? 'bg-emerald-50 dark:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 font-medium' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-200'
                             }">
                               <span class="font-mono truncate">${item.type === 'dir' ? '[DIR] ' : ''}${escapeHtml(item.name)}</span>
-                              <span class="font-mono text-[11px] text-slate-500">${item.size ? escapeHtml(item.size) : ''}</span>
+                              <span class="font-mono tabular-nums text-[11px] text-slate-500">${item.size ? escapeHtml(item.size) : ''}</span>
                             </div>
                           `;
                         })
@@ -192,11 +210,11 @@ export const WinpeDialog = {
                 }
               </div>
             </div>
-            <div class="p-3 bg-slate-900 border-t border-slate-800 flex items-center gap-2.5 text-xs">
+            <div class="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2.5 text-xs">
               <input id="explorer-selected" type="text" value="${escapeHtml(isDirectoryOnly ? currentPath : selectedItemName)}" ${
                 isDirectoryOnly ? 'readonly' : ''
-              } placeholder="${lang === 'KO' ? '파일명을 입력하거나 목록에서 선택하세요' : 'Select or type filename'}" class="flex-1 px-3 py-1.5 rounded-md border border-slate-700 bg-slate-950 font-mono text-xs text-slate-100 focus:outline-none focus:border-emerald-500" />
-              <button id="explorer-cancel" class="px-4 py-1.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">${lang === 'KO' ? '취소' : 'Cancel'}</button>
+              } placeholder="${lang === 'KO' ? '파일명을 입력하거나 목록에서 선택하세요' : 'Select or type filename'}" class="flex-1 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500" />
+              <button id="explorer-cancel" class="px-4 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">${lang === 'KO' ? '취소' : 'Cancel'}</button>
               <button id="explorer-submit" class="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer">${
                 isDirectoryOnly ? (lang === 'KO' ? '폴더 선택' : 'Select Folder') : lang === 'KO' ? '선택' : 'Select'
               }</button>
@@ -260,13 +278,6 @@ export const WinpeDialog = {
             }
           };
         });
-      };
-
-      root.onkeydown = (e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          closeWithCancel();
-        }
       };
 
       document.body.appendChild(root);

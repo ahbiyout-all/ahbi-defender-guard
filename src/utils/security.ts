@@ -1,19 +1,17 @@
-
 /**
  * Security utilities for sanitizing user input before passing to system commands.
  */
 
 /**
  * Sanitizes a string for use inside a PowerShell double-quoted string.
- * It escapes double quotes, backticks, and dollar signs which are special in PS double-quoted strings.
+ * Strips control characters/newlines, neutralizes smart quotes, and escapes backticks, quotes, and dollar signs.
  */
 export const sanitizeForPowerShell = (input: string): string => {
   if (!input) return '';
-  // In PowerShell double-quoted strings:
-  // ` -> ``
-  // " -> `"
-  // $ -> `$
   return input
+    .replace(/[\r\n\0\u2028\u2029]/g, '')
+    .replace(/[\u201C\u201D\u201E\u2033]/g, '"')
+    .replace(/[\u2018\u2019\u201A\u2032]/g, "'")
     .replace(/`/g, '``')
     .replace(/"/g, '`"')
     .replace(/\$/g, '`$');

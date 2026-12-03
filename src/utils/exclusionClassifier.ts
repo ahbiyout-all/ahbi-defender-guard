@@ -31,9 +31,26 @@ function stripQuotes(value: string): string {
   return trimmed;
 }
 
+/**
+ * Normalizes file extension tokens (e.g. "*.pdb", ".pdb", "pdb" -> ".pdb").
+ */
 function normalizeExtension(ext: string): string {
-  const clean = ext.trim();
-  return clean.startsWith('.') ? clean : `.${clean}`;
+  let clean = ext.trim().replace(/^\*+/, '');
+  if (!clean) return '';
+  if (!clean.startsWith('.')) clean = `.${clean}`;
+  return clean;
+}
+
+/**
+ * Adds a value to a case-insensitive deduplicated map (preserves first casing).
+ */
+function addCaseInsensitive(map: Map<string, string>, value: string): void {
+  const trimmed = value.trim();
+  if (!trimmed) return;
+  const key = trimmed.toLowerCase();
+  if (!map.has(key)) {
+    map.set(key, trimmed);
+  }
 }
 
 export function classifyExclusionInput(
@@ -46,21 +63,22 @@ export function classifyExclusionInput(
     .map(stripQuotes)
     .filter((token) => token.length > 0);
 
-  const pathsSet = new Set<string>();
-  const extensionsSet = new Set<string>();
-  const processesSet = new Set<string>();
+  const pathsMap = new Map<string, string>();
+  const extensionsMap = new Map<string, string>();
+  const processesMap = new Map<string, string>();
 
   for (const item of tokens) {
     if (mode === 'path') {
-      pathsSet.add(item);
+      addCaseInsensitive(pathsMap, item);
       continue;
     }
     if (mode === 'extension') {
-      extensionsSet.add(normalizeExtension(item));
+      const normalized = normalizeExtension(item);
+      if (normalized) addCaseInsensitive(extensionsMap, normalized);
       continue;
     }
     if (mode === 'process') {
-      processesSet.add(item);
+      addCaseInsensitive(processesMap, item);
       continue;
     }
 
@@ -71,29 +89,36 @@ export function classifyExclusionInput(
       /^[a-zA-Z]:/.test(item) ||
       item.startsWith('%')
     ) {
-      pathsSet.add(item);
+      addCaseInsensitive(pathsMap, item);
+    } else if (/^\*\.[a-zA-Z0-9_-]+$/.test(item)) {
+      // Wildcard extension syntax like *.pdb, *.log, *.exe -> .pdb, .log, .exe
+      const normalized = normalizeExtension(item);
+      if (normalized) addCaseInsensitive(extensionsMap, normalized);
     } else if (item.startsWith('.')) {
-      extensionsSet.add(item);
+      const normalized = normalizeExtension(item);
+      if (normalized) addCaseInsensitive(extensionsMap, normalized);
     } else if (EXECUTABLE_EXTENSIONS.test(item)) {
-      processesSet.add(item);
+      addCaseInsensitive(processesMap, item);
     } else if (item.includes('.')) {
       const parts = item.split('.');
       const last = parts[parts.length - 1].toLowerCase();
       if (['exe', 'dll', 'sys', 'bat', 'cmd', 'com', 'ps1', 'msi', 'scr'].includes(last)) {
-        processesSet.add(item);
+        addCaseInsensitive(processesMap, item);
       } else {
-        extensionsSet.add(normalizeExtension(item));
+        const normalized = normalizeExtension(item);
+        if (normalized) addCaseInsensitive(extensionsMap, normalized);
       }
     } else if (COMMON_EXTENSIONS.has(item.toLowerCase())) {
-      extensionsSet.add(normalizeExtension(item));
+      const normalized = normalizeExtension(item);
+      if (normalized) addCaseInsensitive(extensionsMap, normalized);
     } else {
-      processesSet.add(item);
+      addCaseInsensitive(processesMap, item);
     }
   }
 
-  const paths = Array.from(pathsSet);
-  const extensions = Array.from(extensionsSet);
-  const processes = Array.from(processesSet);
+  const paths = Array.from(pathsMap.values());
+  const extensions = Array.from(extensionsMap.values());
+  const processes = Array.from(processesMap.values());
 
   const duplicates: string[] = [];
   if (existing) {
@@ -127,11 +152,11 @@ export function classifyExclusionInput(
 export function parseExclusionTxt(text: string): DefenderExclusions {
   const lines = text.split(/\r?\n/);
   let currentSection: 'paths' | 'extensions' | 'processes' | null = null;
-  const paths = new Set<string>();
-  const extensions = new Set<string>();
-  const processes = new Set<string>();
+  const pathsMap = new Map<string, string>();
+  const extensionsMap = new Map<string, string>();
+  const processesMap = new Map<string, string>();
 
-  for (let rawLine of lines) {
+  for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#') || line.startsWith(';')) continue;
 
@@ -149,44 +174,43 @@ export function parseExclusionTxt(text: string): DefenderExclusions {
       continue;
     }
 
-    if (line.includes('=') && !line.includes('\\')) {
-      const idx = line.indexOf('=');
-      const key = line.slice(0, idx).trim().toLowerCase();
-      const val = stripQuotes(line.slice(idx + 1));
+    const kvMatch = line.match(/^(path|extension|ext|process|proc)\s*=\s*(.+)$/i);
+    if (kvMatch) {
+      const key = kvMatch[1].toLowerCase();
+      const val = stripQuotes(kvMatch[2]);
       if (val) {
-        if (key === 'path') paths.add(val);
-        else if (key === 'extension' || key === 'ext') extensions.add(normalizeExtension(val));
-        else if (key === 'process' || key === 'proc') processes.add(val);
+        if (key === 'path') addCaseInsensitive(pathsMap, val);
+        else if (key === 'extension' || key === 'ext') addCaseInsensitive(extensionsMap, normalizeExtension(val));
+        else if (key === 'process' || key === 'proc') addCaseInsensitive(processesMap, val);
       }
       continue;
     }
 
     const cleaned = stripQuotes(line);
     if (currentSection === 'paths') {
-      paths.add(cleaned);
+      addCaseInsensitive(pathsMap, cleaned);
     } else if (currentSection === 'extensions') {
-      extensions.add(normalizeExtension(cleaned));
+      addCaseInsensitive(extensionsMap, normalizeExtension(cleaned));
     } else if (currentSection === 'processes') {
-      processes.add(cleaned);
+      addCaseInsensitive(processesMap, cleaned);
     } else {
-      // Unsectioned plain list fallback via auto-classifier
       const classified = classifyExclusionInput(cleaned, 'auto');
-      classified.paths.forEach((p) => paths.add(p));
-      classified.extensions.forEach((e) => extensions.add(e));
-      classified.processes.forEach((pr) => processes.add(pr));
+      classified.paths.forEach((p) => addCaseInsensitive(pathsMap, p));
+      classified.extensions.forEach((e) => addCaseInsensitive(extensionsMap, e));
+      classified.processes.forEach((pr) => addCaseInsensitive(processesMap, pr));
     }
   }
 
   return {
-    paths: Array.from(paths),
-    extensions: Array.from(extensions),
-    processes: Array.from(processes)
+    paths: Array.from(pathsMap.values()),
+    extensions: Array.from(extensionsMap.values()),
+    processes: Array.from(processesMap.values())
   };
 }
 
 export function formatExclusionTxt(exclusions: DefenderExclusions): string {
   const lines: string[] = [
-    '# Windows Defender Exclusion Export',
+    '# AhBi Defender Guard - Windows Defender Exclusion Export',
     `# Generated: ${new Date().toISOString()}`,
     '',
     '[Paths]',

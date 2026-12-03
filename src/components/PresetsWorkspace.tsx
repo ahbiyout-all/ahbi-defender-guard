@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check, Plus } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, Plus, X } from 'lucide-react';
 import { DEFENDER_PRESETS } from '@/data/defenderPresets';
 import { useAppStore } from '@/store/useAppStore';
 import { systemApi } from '@/services/systemApi';
@@ -11,6 +11,7 @@ interface PresetsWorkspaceProps {
 
 export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh }) => {
   const { lang, exclusions, busyAction, setBusyAction, addActivityLog } = useAppStore();
+  const [presetError, setPresetError] = useState('');
 
   const existingPaths = new Set(exclusions.paths.map((p) => p.toLowerCase()));
   const existingExts = new Set(exclusions.extensions.map((e) => e.toLowerCase()));
@@ -33,6 +34,7 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
     const missing = getMissingForPreset(preset);
     if (missing.missingCount === 0) return;
 
+    setPresetError('');
     setBusyAction(`preset:${preset.id}`);
     try {
       const res = await systemApi.executeSystemAction('defender-bulk-add', {
@@ -51,13 +53,15 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
         });
         await onRefresh();
       } else {
+        const msg = res.error || res.output?.replace(/^::ERROR::/, '') || (lang === 'KO' ? '프리셋 적용 실패' : 'Preset failed');
+        setPresetError(msg);
         addActivityLog({
           action: 'preset',
           summary:
             lang === 'KO'
               ? `프리셋 적용 실패 (${preset.name.KO})`
               : `Preset failed (${preset.name.EN})`,
-          detail: res.error,
+          detail: msg,
           status: 'error'
         });
       }
@@ -78,6 +82,23 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
             : 'Apply vetted exclusions for build toolchains, compilers, and virtual machines in one click.'}
         </p>
       </div>
+
+      {presetError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300"
+        >
+          <span>{presetError}</span>
+          <button
+            type="button"
+            onClick={() => setPresetError('')}
+            className="shrink-0 text-rose-500 hover:text-rose-700 dark:hover:text-rose-200 cursor-pointer"
+            aria-label="Dismiss error"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {DEFENDER_PRESETS.map((preset) => {

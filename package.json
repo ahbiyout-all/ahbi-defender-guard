@@ -27,7 +27,9 @@
     "start": "electron .",
     "electron:dev": "electron .",
     "electron:build": "node scripts/sync_version.js && vite build && electron-builder --win nsis",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "@google/genai": "^1.42.0",
@@ -67,11 +69,15 @@
       "package.json",
       "icon.ico",
       "public/config.json",
+      "!node_modules/**",
       "!docs/**",
       "!src/**",
       "!src-tauri/**",
       "!scripts/**",
       "!build/**",
+      "!**/LICENSE*",
+      "!**/README*",
+      "!**/CHANGELOG*",
       "!**/*.{map,md,markdown,ts,tsx,jsx,txt}"
     ],
     "directories": {
