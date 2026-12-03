@@ -1,6 +1,6 @@
 # AhBi Defender Guard 시스템 명세서 (Application Specification)
 
-**버전**: v1.0.2  
+**버전**: v1.1.0  
 **저장소**: `AhBiYout-all/ahbi-defender-guard`  
 **개발자 / 소속**: AhBiYout · (주)청운정보시스템 ([https://www.cisnet.co.kr](https://www.cisnet.co.kr))
 
@@ -37,9 +37,10 @@
 
 ---
 
-## 4. 배포 및 인스톨러 규격 (`package.json` / `src-tauri/tauri.conf.json` / `build/*.nsh`)
+## 4. 배포, 포터블 및 인스톨러 규격 (`package.json` / `src-tauri/tauri.conf.json` / `build/*.nsh`)
 
-- **Electron Unpacked Multi-File 설치**: `asar: false` 설정으로 설치 경로에 개별 파일 구조로 배포되며, 번들 불필요 파일(`src/`, `docs/`, `node_modules/`, `*.md`, `*.txt`) 및 포터블 빌드는 제외됩니다.
+- **Electron Unpacked Multi-File 설치**: `asar: false` 설정으로 설치 경로에 개별 파일 구조로 배포되며, 인스톨러 번들 내 불필요 파일(`src/`, `docs/`, `node_modules/`, `*.md`, `*.txt`)과 타겟 간 중복 포터블 파일 혼입을 차단합니다.
+- **Windows 포터블(Portable) 단일 실행 파일**: 별도 설치 없이 실행 가능한 `AhBi-Defender-Guard-Portable-<VERSION>.exe`(Electron, UAC 관리자 권한 요청)와 `AhBi-Defender-Guard-Tauri-Portable-<VERSION>.exe`(Tauri v2 독립 실행 바이너리)를 함께 생성합니다.
 - **Tauri 네이티브 데스크톱 앱**: `AhBi-Defender-Guard.exe` 단일 네이티브 바이너리 + WebView2 기반으로 동작하며 `build/tauri-installer-hooks.nsh`를 통해 동일한 NSIS 설치·방화벽 정책을 적용합니다.
 - **기존 설치 처리**: 대화형 설치 시 기존 설치가 감지되면 `[제거 후 설치 / 덮어쓰기 / 취소]`를 확인하고, 무인 설치(`/S`) 시 중단 없이 진행합니다.
 - **방화벽 규칙 자동 등록**: 설치 시 기본 앱 이름(`AhBi Defender Guard`)과 버전 포함 이름(`AhBi Defender Guard v<VERSION>`)의 인바운드/아웃바운드 허용 규칙을 Windows 방화벽에 조용히 등록하고 제거 시 함께 정리합니다.

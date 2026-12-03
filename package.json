@@ -1,6 +1,6 @@
 {
   "name": "ahbi-defender-guard",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "main": "main.js",
   "description": "AhBi Defender Guard - Windows Defender Exclusion Manager",
   "engines": {
@@ -26,7 +26,8 @@
     "sync:version": "node scripts/sync_version.js",
     "start": "electron .",
     "electron:dev": "electron .",
-    "electron:build": "node scripts/sync_version.js && vite build && electron-builder --win nsis",
+    "electron:build": "node scripts/sync_version.js && vite build && electron-builder --win nsis portable",
+    "electron:build:portable": "node scripts/sync_version.js && vite build && electron-builder --win portable",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
@@ -85,7 +86,8 @@
     },
     "win": {
       "target": [
-        "nsis"
+        "nsis",
+        "portable"
       ],
       "requestedExecutionLevel": "requireAdministrator",
       "executableName": "AhBi-Defender-Guard",
@@ -100,6 +102,10 @@
       "shortcutName": "AhBi Defender Guard",
       "include": "build/installer.nsh",
       "artifactName": "AhBi-Defender-Guard-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "AhBi-Defender-Guard-Portable-${version}.${ext}",
+      "requestExecutionLevel": "admin"
     }
   }
 }

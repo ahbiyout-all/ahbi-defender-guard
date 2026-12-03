@@ -1,6 +1,6 @@
 # AhBi Defender Guard 개발 및 빌드 가이드
 
-**버전**: v1.0.2  
+**버전**: v1.1.0  
 **저장소**: `https://github.com/AhBiYout-all/ahbi-defender-guard`
 
 ---
@@ -8,7 +8,7 @@
 ## 1. 사전 요구 사항
 
 - **Node.js**: `>= 22.12.0`
-- **패키지 빌드 (Windows)**: Windows 10/11 (NSIS 설치 파일 빌드 시 Electron Builder 실행 환경)
+- **패키지 빌드 (Windows)**: Windows 10/11 (NSIS 설치 파일 및 포터블 실행 파일 빌드 환경)
 - **Tauri 빌드 (선택)**: Rust 1.77.2+ 및 MSVC Build Tools
 
 ---
@@ -65,32 +65,38 @@ npm run sync:version
 
 ---
 
-## 4. Windows NSIS 인스톨러 빌드 (Electron & Tauri)
+## 4. Windows 인스톨러 & 포터블 빌드 (Electron & Tauri)
 
-### Electron Unpacked NSIS 인스톨러
+### Electron Unpacked NSIS 인스톨러 및 포터블 단일 실행 파일
 ```bash
+# NSIS 설치 파일 + Portable 단일 실행 파일 동시 빌드
 npm run electron:build
+
+# Portable 단일 실행 파일만 빌드
+npm run electron:build:portable
 ```
 
-- `scripts/sync_version.js` 실행 → `vite build` → `electron-builder --win nsis` 순서로 실행됩니다.
-- `asar: false` 설정으로 설치 시 개별 파일 풀림(Unpacked Multi-File) 구조가 유지되며 포터블(`.exe`) 및 불필요한 문서는 생성/포함되지 않습니다.
-- `build/installer.nsh`가 기존 설치 확인(삭제/덮어쓰기), `/S` 무인 설치 분기, 방화벽 규칙(`AhBi Defender Guard` 및 `AhBi Defender Guard v<version>`) 등록·정리를 처리합니다.
+- `scripts/sync_version.js` 실행 → `vite build` → `electron-builder --win nsis portable` 순서로 실행됩니다.
+- NSIS 설치 파일은 `asar: false` 설정으로 설치 시 개별 파일 풀림(Unpacked Multi-File) 구조로 설치되며 인스톨러 내부에는 불필요한 문서나 타겟 파일이 포함되지 않습니다.
+- 포터블 타겟(`AhBi-Defender-Guard-Portable-<version>.exe`)은 관리자 권한(`admin`)으로 실행되는 독립 실행 파일로 `release/` 폴더에 별도 생성됩니다.
+- `build/installer.nsh`가 NSIS 설치 시 기존 설치 확인(삭제/덮어쓰기), `/S` 무인 설치 분기, 방화벽 규칙(`AhBi Defender Guard` 및 `AhBi Defender Guard v<version>`) 등록·정리를 처리합니다.
 
-### Tauri 초경량 Windows 데스크톱 앱
+### Tauri 초경량 Windows 데스크톱 앱 (NSIS + Portable)
 ```bash
 # 개발 모드 실행 (Vite 포트 3000 자동 연동)
 npm run tauri:dev
 
-# 프로덕션 Tauri NSIS 인스톨러 빌드
+# 프로덕션 Tauri NSIS 인스톨러 및 독립 포터블 바이너리 빌드
 npm run tauri:build
 ```
 
 - `src-tauri/build.rs`가 `admin.manifest`(UAC 관리자 권한)를 바이너리에 내장하며, `src-tauri/capabilities/default.json`으로 Tauri v2 코어 및 파일 다이얼로그 권한을 부여합니다.
+- NSIS 설치 파일(`src-tauri/target/release/bundle/nsis/*-setup.exe`)과 함께 단일 독립 실행 바이너리(`src-tauri/target/release/AhBi-Defender-Guard.exe`)가 생성되며, 릴리스 파이프라인에서 `AhBi-Defender-Guard-Tauri-Portable-<version>.exe`로 패키징됩니다.
 - `build/tauri-installer-hooks.nsh`가 Tauri NSIS 설치 시 기존 설치 삭제/덮어쓰기 확인, `/S` 무인 설치 및 기본/버전 포함 방화벽 규칙 등록을 동일하게 처리합니다.
 
 ---
 
 ## 5. GitHub Actions CI/CD 및 로컬 푸시 규칙
 
-- **릴리스 자동화 (`.github/workflows/release.yml`)**: `main`/`master` 브랜치 푸시, `v*` 태그 푸시 또는 수동 실행(`workflow_dispatch`) 시 `windows-latest` 러너에서 Electron NSIS 인스톨러와 Tauri NSIS 인스톨러를 빌드하여 설치 파일(`release/AhBi-Defender-Guard-Setup-*.exe`, `release/AhBi-Defender-Guard-Tauri-Setup-*.exe`)만 GitHub Release 자산으로 첨부합니다.
+- **릴리스 자동화 (`.github/workflows/release.yml`)**: `main`/`master` 브랜치 푸시, `v*` 태그 푸시 또는 수동 실행(`workflow_dispatch`) 시 `windows-latest` 러너에서 Electron 및 Tauri 설치 파일·포터블 실행 파일 4종(`AhBi-Defender-Guard-Setup-*.exe`, `AhBi-Defender-Guard-Portable-*.exe`, `AhBi-Defender-Guard-Tauri-Setup-*.exe`, `AhBi-Defender-Guard-Tauri-Portable-*.exe`)을 빌드·검증하여 GitHub Release 자산으로 첨부합니다.
 - **`.gitignore` 및 로컬 푸시 스크립트**: 로컬 전용 자동 푸시 스크립트(`github_push.bat`)와 플랫폼 메타파일(`metadata.json`)은 `.gitignore`로 저장소 업로드 대상에서 제외되며, 푸시 전 버전 범프·동기화·빌드 검증 및 개인 이메일·비밀파일 포함 여부를 자동 점검합니다.

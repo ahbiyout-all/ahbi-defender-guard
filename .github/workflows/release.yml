@@ -73,36 +73,47 @@ jobs:
       - name: Build Frontend Bundle
         run: npm run build
 
-      - name: Package Electron Unpacked NSIS Installer
-        run: npx electron-builder --win nsis --publish never
+      - name: Package Electron NSIS & Portable Executables
+        run: npx electron-builder --win nsis portable --publish never
 
-      - name: Package Tauri Windows NSIS Installer
+      - name: Package Tauri Windows NSIS & Portable Executables
         shell: pwsh
         run: |
           npm run tauri:build
           $tauriSetup = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter "*-setup.exe" | Select-Object -First 1
+          $tauriPortable = Get-Item -Path src-tauri/target/release/AhBi-Defender-Guard.exe -ErrorAction SilentlyContinue
           if (-not $tauriSetup) {
             throw "Tauri Windows NSIS setup installer was not produced."
+          }
+          if (-not $tauriPortable) {
+            throw "Tauri standalone portable executable was not produced."
           }
           if (-not (Test-Path "release")) {
             New-Item -ItemType Directory -Path "release" | Out-Null
           }
-          $dest = "release/AhBi-Defender-Guard-Tauri-Setup-${{ steps.meta.outputs.VERSION }}.exe"
-          Copy-Item -Path $tauriSetup.FullName -Destination $dest -Force
-          Write-Host "Prepared Tauri installer: $dest"
+          $setupDest = "release/AhBi-Defender-Guard-Tauri-Setup-${{ steps.meta.outputs.VERSION }}.exe"
+          $portableDest = "release/AhBi-Defender-Guard-Tauri-Portable-${{ steps.meta.outputs.VERSION }}.exe"
+          Copy-Item -Path $tauriSetup.FullName -Destination $setupDest -Force
+          Copy-Item -Path $tauriPortable.FullName -Destination $portableDest -Force
+          Write-Host "Prepared Tauri installer: $setupDest"
+          Write-Host "Prepared Tauri portable: $portableDest"
 
-      - name: Verify Installer Artifacts
+      - name: Verify Installer & Portable Artifacts
         shell: pwsh
         run: |
           $electronSetup = Get-ChildItem -Path release -Filter "AhBi-Defender-Guard-Setup-*.exe" | Select-Object -First 1
+          $electronPortable = Get-ChildItem -Path release -Filter "AhBi-Defender-Guard-Portable-*.exe" | Select-Object -First 1
           $tauriSetup = Get-ChildItem -Path release -Filter "AhBi-Defender-Guard-Tauri-Setup-*.exe" | Select-Object -First 1
-          if (-not $electronSetup -or -not $tauriSetup) {
-            throw "Expected Electron and Tauri NSIS setup installers in release/"
+          $tauriPortable = Get-ChildItem -Path release -Filter "AhBi-Defender-Guard-Tauri-Portable-*.exe" | Select-Object -First 1
+          if (-not $electronSetup -or -not $electronPortable -or -not $tauriSetup -or -not $tauriPortable) {
+            throw "Expected Electron and Tauri NSIS Setup & Portable executables in release/"
           }
-          Write-Host "Verified Electron installer: $($electronSetup.FullName)"
-          Write-Host "Verified Tauri installer: $($tauriSetup.FullName)"
+          Write-Host "Verified Electron setup    : $($electronSetup.FullName)"
+          Write-Host "Verified Electron portable : $($electronPortable.FullName)"
+          Write-Host "Verified Tauri setup       : $($tauriSetup.FullName)"
+          Write-Host "Verified Tauri portable    : $($tauriPortable.FullName)"
 
-      - name: Publish Installer Assets to GitHub Release
+      - name: Publish Release Assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.VERSION_TAG }}
@@ -114,6 +125,8 @@ jobs:
           prerelease: false
           files: |
             release/AhBi-Defender-Guard-Setup-*.exe
+            release/AhBi-Defender-Guard-Portable-*.exe
             release/AhBi-Defender-Guard-Tauri-Setup-*.exe
+            release/AhBi-Defender-Guard-Tauri-Portable-*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

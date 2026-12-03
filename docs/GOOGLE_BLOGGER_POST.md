@@ -4,10 +4,10 @@
 
 ---
 
-## [작성 모드 (서식 있는 텍스트)]
+### [작성 모드 (서식 있는 텍스트)]
 
 ### 1. 제목
-[Windows PC 유틸리티] AhBi Defender Guard v1.0.2 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자
+[Windows PC 유틸리티] AhBi Defender Guard v1.1.0 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (설치형/포터블 지원)
 
 ### 2. 본문
 **AhBi Defender Guard**는 Windows 10 및 Windows 11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙을 빠르고 정확하게 등록·관리·백업할 수 있는 **Windows PC 전용** 데스크톱 유틸리티입니다.
@@ -18,12 +18,12 @@
 - **개발 워크로드 원클릭 프리셋**: Node.js/Web, Visual Studio/.NET/C++, VS Code & JetBrains, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋 지원
 - **검색·필터링·일괄 관리**: 키워드 실시간 검색, 유형별 탭 필터, 다중 선택 삭제 및 안전 확인 후 전체 초기화 제공
 - **가져오기 / 내보내기 & PowerShell 복원 스크립트**: `.txt`, `.json` 파일 백업·복원 및 `Add-MpPreference` 복구 스크립트 생성
-- **Electron 및 Tauri v2 초경량 데스크톱 지원**: 폴더 풀림(Unpacked Multi-File) 설치, `/S` 무인 설치 및 Windows 방화벽 규칙 자동 등록 지원
+- **설치형(NSIS) 및 무설치 포터블(Portable) 동시 지원**: Electron(언팩 설치형 + 포터블)과 Tauri v2(초경량 설치형 + 포터블)를 선택해 사용할 수 있으며 `/S` 무인 설치 및 Windows 방화벽 규칙 자동 등록을 지원
 
 ### 3. 업데이트
-- **실시간 자동 업데이트 팝업 복원 및 강화**: 앱 실행 시 및 30분 주기 확인을 통해 GitHub Releases 최신 버전을 감지하면 현재/최신 버전 비교, 저장소 및 릴리스 경로, 업데이트 버튼을 포함한 알림 팝업을 자동 실행합니다.
-- **GitHub Actions 자동 빌드 및 릴리스 연동 개선**: `main` 브랜치 푸시 및 `v*` 태그 푸시 시 Electron 및 Tauri Windows NSIS 설치 파일(`.exe`)이 자동으로 빌드·첨부되도록 배포 파이프라인을 정비했습니다.
-- **Tauri 아이콘 및 NSIS 한글 인코딩 보강**: Windows 환경에서 인스톨러 한글 안내 창이 깨지지 않도록 UTF-8 BOM을 적용하고 Tauri Windows 아이콘 구성을 보완했습니다.
+- **Windows 포터블(Portable) 단일 실행 파일 배포 추가**: 설치 없이 USB나 작업 폴더에서 바로 관리자 권한으로 실행할 수 있는 Electron 포터블(`AhBi-Defender-Guard-Portable-1.1.0.exe`)과 Tauri 초경량 포터블(`AhBi-Defender-Guard-Tauri-Portable-1.1.0.exe`) 빌드를 추가했습니다.
+- **4종 릴리스 자산 자동 빌드 및 첨부**: GitHub Actions 릴리스 파이프라인이 Electron Setup/Portable 및 Tauri Setup/Portable 4종의 `.exe` 파일을 자동 빌드·검증하여 GitHub Release에 첨부합니다.
+- **자동 업데이터 설치 파일 매칭 정교화**: 릴리스에 Setup과 Portable 실행 파일이 함께 제공될 때 실행 환경(Electron/Tauri)에 맞는 설치 파일(`*Setup*.exe`)을 정확히 우선 선택하도록 개선했습니다.
 
 ### 4. 앱 그림
 > ※ 블로거 작성 화면에서 실행 화면 캡처 이미지를 아래 위치에 삽입해 주세요.  
@@ -33,19 +33,21 @@
 
 ### 5. 다운로드
 - **공식 GitHub 릴리스 다운로드**: https://github.com/AhBiYout-all/ahbi-defender-guard/releases/latest
-  - `AhBi-Defender-Guard-Setup-1.0.2.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Tauri-Setup-1.0.2.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
-- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.0.2.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
+  - `AhBi-Defender-Guard-Setup-1.1.0.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Portable-1.1.0.exe` (Electron · 무설치 포터블 단일 실행 파일)
+  - `AhBi-Defender-Guard-Tauri-Setup-1.1.0.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Tauri-Portable-1.1.0.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
+- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.1.0.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
 
 ### 6. 버전정보
-- **현재 버전**: v1.0.2 (SemVer 2.0.0 패치 릴리스)
+- **현재 버전**: v1.1.0 (SemVer 2.0.0 마이너 릴리스)
 - **배포일**: 2026년 12월 3일
 - **버전 관리 체계**: `MAJOR.MINOR.PATCH` 3단계 유의적 버전 관리
 
 ### 7. 시스템 요구 사항
 - **운영체제**: Windows 10 / Windows 11 (64-bit, Microsoft Defender 탑재 PC 전용)
 - **권한**: Windows Defender 예외(`Add-MpPreference` / `Remove-MpPreference`) 제어를 위한 **관리자 권한**
-- **런타임**: Electron 독립 실행 번들 또는 Microsoft Edge WebView2 (Windows 10/11 기본 내장, Tauri 버전)
+- **런타임**: Electron 독립 실행 번들/포터블 또는 Microsoft Edge WebView2 (Windows 10/11 기본 내장, Tauri 버전)
 - **지원 제외**: Android(APK) 및 iOS 환경은 Microsoft Defender 정책이 없으므로 지원하지 않습니다.
 
 ### 8. 제작자 및 공식 채널 안내
@@ -56,18 +58,22 @@
 - **공식 구글 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
 
 ### 9. 전체 업데이트
+- **v1.1.0**
+  - Electron(`AhBi-Defender-Guard-Portable-*.exe`) 및 Tauri v2(`AhBi-Defender-Guard-Tauri-Portable-*.exe`) 무설치 포터블 단일 실행 파일 빌드·배포 기능 추가
+  - GitHub Actions 릴리스 파이프라인에서 Electron Setup/Portable 및 Tauri Setup/Portable 4종 `.exe` 자산을 자동 빌드·검증해 첨부하도록 확장
+  - 자동 업데이터가 런타임(Electron/Tauri)에 맞는 설치 에셋(`*Setup*.exe`)을 우선 선택하도록 에셋 매칭 로직 개선
 - **v1.0.2**
   - GitHub Releases 기반 실시간 자동 업데이트(실행 시 및 주기적 확인, 버전 비교, 릴리스 경로, 업데이트 버튼 알림 팝업) 기능 복원 및 안정화
   - GitHub Actions 기반 Windows(Electron / Tauri) NSIS 인스톨러 자동 빌드 및 릴리스 자산 첨부 개선
   - NSIS 설치 스크립트 UTF-8 BOM 및 Tauri Windows 아이콘 구성 보완
 - **v1.0.0**
   - **AhBi Defender Guard** 단일 워크스페이스 아키텍처 구축 (예외 관리, 추천 프리셋, PowerShell 백업/복원, 작업 기록)
-  - `*.ext` 와일드카드 확장자 자동 정규화, 대소문자 무시 중복 제거, `path=C:\...` TXT 파싱 지원
+  - `*.ext` 와일드카드 확장자 자동 정규화, 대소문자 무시 중복 제거, `path=C:\...` 형식 TXT 파싱 지원
   - PowerShell 제어문자/스마트 따옴표 정제 및 `-ErrorAction Stop` 기반 정확한 오류 전파·알림 배너 도입
   - Electron Unpacked(`asar: false`) & Tauri v2 Windows NSIS 인스톨러 구축(기존 설치 삭제/덮어쓰기 확인, `/S` 무인 설치, 기본 이름 및 버전 포함 방화벽 규칙 자동 등록)
 
 ### 10. 추천 태그
-`AhBi Defender Guard,Windows Defender,디펜더 예외,윈도우 디펜더,백신 예외,Windows11,Windows10,AhBiYout,청운정보시스템,보안유틸리티,Defender Exclusion,PowerShell,Tauri,Electron,PC관리`
+`AhBi Defender Guard,Windows Defender,디펜더 예외,윈도우 디펜더,백신 예외,Windows11,Windows10,AhBiYout,청운정보시스템,보안유틸리티,Defender Exclusion,PowerShell,Tauri,Electron,포터블,Portable`
 
 ---
 
@@ -75,11 +81,11 @@
 
 ```html
 <!-- 1. 제목 (블로거 제목란에 입력) -->
-<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.0.2 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 -->
+<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.1.0 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (설치형/포터블 지원) -->
 
 <div style="font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; line-height: 1.75; color: #1e293b; max-width: 820px; margin: 0 auto;">
   <h1 style="font-size: 24px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #059669; padding-bottom: 10px;">
-    [Windows PC 유틸리티] AhBi Defender Guard v1.0.2 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자
+    [Windows PC 유틸리티] AhBi Defender Guard v1.1.0 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (설치형/포터블 지원)
   </h1>
 
   <!-- 2. 본문 -->
@@ -94,15 +100,15 @@
     <li><strong>개발 워크로드 원클릭 프리셋</strong>: Node.js/Web, Visual Studio/.NET/C++, VS Code &amp; JetBrains, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋 제공</li>
     <li><strong>검색·필터링·일괄 관리</strong>: 키워드 검색, 유형별 필터링, 다중 선택 삭제 및 안전 확인 후 전체 초기화 지원</li>
     <li><strong>백업 및 PowerShell 복원 스크립트</strong>: <code>.txt</code> / <code>.json</code> 내보내기·가져오기 및 <code>Add-MpPreference</code> <code>.ps1</code> 스크립트 생성</li>
-    <li><strong>Electron &amp; Tauri v2 데스크톱 앱</strong>: 폴더 풀림(Unpacked Multi-File) 설치, <code>/S</code> 무인 설치 및 Windows 방화벽 규칙 자동 등록</li>
+    <li><strong>설치형(NSIS) &amp; 포터블(Portable) 동시 지원</strong>: Electron 및 Tauri v2 설치형(폴더 풀림, <code>/S</code> 무인 설치, 방화벽 자동 등록)과 무설치 단일 포터블 버전 제공</li>
   </ul>
 
   <!-- 3. 업데이트 -->
-  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.0.2)</h2>
+  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.1.0)</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>실시간 자동 업데이트 팝업</strong>: 실행 시 및 주기적 체크를 통해 최신 GitHub 릴리스를 감지하면 버전 비교, 저장소·릴리스 경로, 업데이트 버튼이 포함된 팝업을 자동 표시합니다.</li>
-    <li><strong>GitHub Actions 자동 빌드·릴리스 개선</strong>: 코드 푸시 및 태그 생성 시 Electron·Tauri Windows NSIS 설치 파일이 자동 빌드되어 릴리스 자산으로 첨부됩니다.</li>
-    <li><strong>인스톨러 완성도 향상</strong>: NSIS 설치 스크립트 UTF-8 BOM 적용으로 한글 대화상자를 안정화하고 Tauri Windows 아이콘 세트를 보강했습니다.</li>
+    <li><strong>Windows 포터블 단일 실행 파일 배포 추가</strong>: 설치 과정 없이 USB나 폴더에서 바로 실행할 수 있는 Electron 및 Tauri 포터블 <code>.exe</code> 버전을 추가로 제공합니다.</li>
+    <li><strong>4종 릴리스 자산 자동 빌드·첨부</strong>: GitHub Actions에서 Electron·Tauri 설치 파일 및 포터블 실행 파일 4종을 자동 빌드·검증해 릴리스에 첨부합니다.</li>
+    <li><strong>자동 업데이터 에셋 매칭 개선</strong>: Setup과 Portable 파일이 함께 배포되는 릴리스에서도 실행 환경에 맞는 설치 파일을 정확히 우선 선택하도록 보강했습니다.</li>
   </ul>
 
   <!-- 4. 앱 그림 -->
@@ -122,16 +128,18 @@
       </a>
     </p>
     <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
-      <li><code>AhBi-Defender-Guard-Setup-1.0.2.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.0.2.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
-      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.0.2.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
+      <li><code>AhBi-Defender-Guard-Setup-1.1.0.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Portable-1.1.0.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.1.0.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.1.0.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
+      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.1.0.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
     </ul>
   </div>
 
   <!-- 6. 버전정보 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🏷️ 버전 정보</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>최신 버전</strong>: v1.0.2 (SemVer 2.0.0 · PATCH)</li>
+    <li><strong>최신 버전</strong>: v1.1.0 (SemVer 2.0.0 · MINOR)</li>
     <li><strong>배포일</strong>: 2026년 12월 3일</li>
     <li><strong>버전 체계</strong>: MAJOR.MINOR.PATCH 3단계 유의적 버전 관리 적용</li>
   </ul>
@@ -141,7 +149,7 @@
   <ul style="padding-left: 20px;">
     <li><strong>운영체제</strong>: Windows 10 / Windows 11 (64-bit, Windows PC 전용)</li>
     <li><strong>필수 권한</strong>: Microsoft Defender 정책 변경을 위한 관리자 권한(UAC)</li>
-    <li><strong>런타임</strong>: Electron 독립 실행 번들 또는 Edge WebView2 (Windows 10/11 기본 포함, Tauri 버전)</li>
+    <li><strong>런타임</strong>: Electron 독립 실행 번들/포터블 또는 Edge WebView2 (Windows 10/11 기본 포함, Tauri 버전)</li>
     <li><strong>안내</strong>: Android(APK) 및 iOS 환경은 Windows Defender 기능이 없으므로 지원하지 않습니다.</li>
   </ul>
 
@@ -158,6 +166,13 @@
   <!-- 9. 전체 업데이트 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">📝 전체 업데이트 내역 (기능 개선)</h2>
   <div style="border-left: 3px solid #cbd5e1; padding-left: 14px;">
+    <p style="margin: 8px 0 4px;"><strong>v1.1.0</strong></p>
+    <ul style="margin: 0 0 12px; padding-left: 18px;">
+      <li>Electron(<code>AhBi-Defender-Guard-Portable-*.exe</code>) 및 Tauri v2(<code>AhBi-Defender-Guard-Tauri-Portable-*.exe</code>) 무설치 포터블 단일 실행 파일 배포 추가</li>
+      <li>GitHub Actions에서 Electron Setup/Portable 및 Tauri Setup/Portable 4종 실행 파일을 자동 빌드·검증해 릴리스 자산으로 첨부하도록 확장</li>
+      <li>자동 업데이터가 런타임(Electron·Tauri)에 맞는 설치 파일(<code>*Setup*.exe</code>)을 우선 매칭하도록 개선</li>
+    </ul>
+
     <p style="margin: 8px 0 4px;"><strong>v1.0.2</strong></p>
     <ul style="margin: 0 0 12px; padding-left: 18px;">
       <li>GitHub Releases 실시간 자동 업데이트(시작 시·주기적 확인, 버전 비교, 릴리스 경로, 업데이트 버튼 알림 팝업) 복원 및 강화</li>
@@ -177,7 +192,7 @@
   <!-- 10. 추천 태그 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🔖 추천 태그</h2>
   <p style="font-size: 13px; color: #475569; background-color: #f1f5f9; padding: 10px 12px; border-radius: 6px;">
-    AhBi Defender Guard,Windows Defender,디펜더 예외,윈도우 디펜더,백신 예외,Windows11,Windows10,AhBiYout,청운정보시스템,보안유틸리티,Defender Exclusion,PowerShell,Tauri,Electron,PC관리
+    AhBi Defender Guard,Windows Defender,디펜더 예외,윈도우 디펜더,백신 예외,Windows11,Windows10,AhBiYout,청운정보시스템,보안유틸리티,Defender Exclusion,PowerShell,Tauri,Electron,포터블,Portable
   </p>
 </div>
 ```

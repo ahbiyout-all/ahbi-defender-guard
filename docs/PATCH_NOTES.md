@@ -1,3 +1,22 @@
+# 🛠 AhBi Defender Guard v1.1.0 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.1.0 (Windows Electron · Tauri 포터블 실행 파일 추가)
+- **배포일**: 2026년 12월 3일
+- **구분**: 마이너(MINOR)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. Windows 포터블(Portable) 단일 실행 파일 배포 추가
+- `package.json`의 Electron 빌드 타겟에 `portable`(`AhBi-Defender-Guard-Portable-<version>.exe`, 관리자 권한 실행)을 추가하고 `electron:build:portable` 스크립트를 신설했습니다.
+- Tauri 빌드 결과물인 단일 독립 실행 바이너리(`AhBi-Defender-Guard-Tauri-Portable-<version>.exe`)를 함께 패키징하여 설치 없이 USB/네트워크 공유 폴더에서도 즉시 실행할 수 있습니다.
+- GitHub Actions(`.github/workflows/release.yml`)가 Electron Setup/Portable 및 Tauri Setup/Portable 4종의 `.exe` 자산을 모두 검증하고 릴리스에 첨부하도록 확장했습니다.
+
+### 2. 자동 업데이터 에셋 매칭 정교화
+- GitHub Releases에 Setup과 Portable `.exe` 파일이 함께 올라갈 때 자동 업데이터(`updaterService.ts`)가 실행 런타임(Electron/Tauri)에 맞는 설치 파일(`*Setup*.exe`)을 우선 선택하도록 개선했습니다.
+
+---
+
 # 🛠 AhBi Defender Guard v1.0.2 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요

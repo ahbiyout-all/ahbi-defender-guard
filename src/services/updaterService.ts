@@ -8,7 +8,7 @@ export const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases/latest`;
 const GITHUB_API_LATEST_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 
 export const APP_VERSION: string =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.2';
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.1.0';
 
 export const DEVELOPER_INFO = {
   developer: 'AhBiYout',
@@ -136,10 +136,13 @@ export async function checkForUpdates(
 
     const installerAsset =
       runtimeFlavor === 'tauri'
-        ? safeExeAssets.find((a) => /(tauri|x64-setup).*\.exe$/i.test(a.name)) ||
+        ? safeExeAssets.find((a) => /tauri.*setup.*\.exe$/i.test(a.name)) ||
+          safeExeAssets.find((a) => /x64-setup.*\.exe$/i.test(a.name)) ||
+          safeExeAssets.find((a) => /tauri.*\.exe$/i.test(a.name)) ||
           safeExeAssets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
           safeExeAssets[0]
         : safeExeAssets.find((a) => /setup.*\.exe$/i.test(a.name) && !/tauri/i.test(a.name)) ||
+          safeExeAssets.find((a) => /portable.*\.exe$/i.test(a.name) && !/tauri/i.test(a.name)) ||
           safeExeAssets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
           safeExeAssets[0];
 

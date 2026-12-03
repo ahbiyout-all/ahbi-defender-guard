@@ -1,6 +1,6 @@
 # AhBi Defender Guard 사용자 가이드
 
-**버전**: v1.0.2
+**버전**: v1.1.0
 
 ---
 
@@ -36,8 +36,11 @@
 
 ---
 
-## 4. 설치, 무인 설치 및 자동 업데이트
+## 4. 설치, 포터블 실행, 무인 설치 및 자동 업데이트
 
+- **설치형 / 포터블 선택 실행**:
+  - **설치형(NSIS Setup)**: `AhBi-Defender-Guard-Setup-<version>.exe`(Electron 언팩) 또는 `AhBi-Defender-Guard-Tauri-Setup-<version>.exe`(Tauri 초경량)로 설치합니다.
+  - **포터블(Portable)**: 설치 과정 없이 `AhBi-Defender-Guard-Portable-<version>.exe` 또는 `AhBi-Defender-Guard-Tauri-Portable-<version>.exe`를 USB·작업 폴더에서 바로 관리자 권한으로 실행할 수 있습니다.
 - **기존 설치 감지**: 설치 프로그램 실행 시 이미 설치된 버전이 있으면 기존 버전 제거 후 재설치, 덮어쓰기, 또는 취소를 선택할 수 있습니다.
 - **무인 설치(Silent Install)**: 명령줄에서 `AhBi-Defender-Guard-Setup-<version>.exe /S` (경로 지정 시 `/D=C:\CustomPath`)를 실행합니다.
 - **Windows 방화벽**: 설치 중 `AhBi Defender Guard`와 `AhBi Defender Guard v<version>` 규칙이 자동으로 등록됩니다.
