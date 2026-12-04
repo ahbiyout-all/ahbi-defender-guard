@@ -6,7 +6,7 @@
 
 ## [작성 모드 (서식 있는 텍스트)]
 
-# 🛡️ AhBi Defender Guard (v1.1.1)
+# 🛡️ AhBi Defender Guard (v1.2.1)
 
 **AhBi Defender Guard**는 Windows 10/11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙을 안전하고 일관되게 관리하기 위한 **Windows PC 전용** 데스크톱 유틸리티입니다.
 
@@ -14,7 +14,7 @@
 
 ## ✨ 주요 기능
 - **자동 분류 일괄 등록**: 경로, 확장자(`.ext` / `*.ext`), 프로세스(`*.exe`)를 자동 판별하고 대소문자 구분 없이 중복을 제거해 등록합니다. (`Ctrl+Enter` / `Cmd+Enter`)
-- **Windows 환경 변수 빠른 삽입 & 탐색**: `%USERPROFILE%\`, `%LOCALAPPDATA%\`, `%ProgramFiles%\` 프리픽스 및 폴더·파일·실행 파일 탐색을 지원합니다.
+- **환경 변수 삽입 & 실행 프로세스 불러오기**: `%USERPROFILE%\`, `%LOCALAPPDATA%\`, `%ProgramFiles%\` 프리픽스, 폴더·파일·실행 파일 탐색 및 **현재 실행 중인 Windows 프로세스 조회·다중 선택**을 지원합니다.
 - **개발 및 가상화 프리셋**: Node.js/Web, Visual Studio/.NET/C++, VS Code/JetBrains, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋 원클릭 적용
 - **백업 및 PowerShell 복구**: `.txt`, `.json` 예외 목록 내보내기/가져오기 및 `Add-MpPreference` 기반 `.ps1` 복구 스크립트 생성
 - **실시간 자동 업데이트 알림**: `AhBiYout-all/ahbi-defender-guard` GitHub Releases 최신 버전을 확인하여 새 버전 감지 시 업데이트 팝업(현재/최신 버전, 릴리스 경로, 업데이트 버튼)을 자동 표시합니다.
@@ -24,7 +24,7 @@
 - **포터블 단일 실행 파일 (Portable)**: 설치 과정 없이 실행 가능한 `AhBi-Defender-Guard-Portable-<version>.exe`(Electron) 및 `AhBi-Defender-Guard-Tauri-Portable-<version>.exe`(Tauri)를 함께 배포합니다.
 - **기존 설치 처리**: 대화형 설치 시 기존 버전이 있으면 `[기존 앱 제거 후 새로 설치 / 덮어쓰기 / 설치 중단]`을 묻고 진행합니다.
 - **무인 설치(Silent Install)**: `AhBi-Defender-Guard-Setup-<version>.exe /S` (경로 지정: `/D=C:\Path`)
-- **방화벽 자동 등록**: 설치 과정에서 기본 앱 이름(`AhBi Defender Guard`)과 버전 포함 이름(`AhBi Defender Guard v<version>`) 규칙을 Windows 방화벽에 조용히 등록합니다.
+- **방화벽 자동 등록 및 정리**: 설치·제거 시 구버전(`AhBi Defender Guard*`) 규칙을 정리한 뒤 기본 앱 이름(`AhBi Defender Guard`)과 버전 포함 이름(`AhBi Defender Guard v<version>`) 규칙을 Windows 방화벽에 조용히 등록합니다.
 
 ## 🏷️ 버전 관리 원칙 (SemVer 2.0.0)
 - **MAJOR (`X.0.0`)**: 아키텍처 대개편 및 파괴적 변경
@@ -49,7 +49,7 @@
 
 ```html
 <section>
-  <h1>🛡️ AhBi Defender Guard (v1.1.1)</h1>
+  <h1>🛡️ AhBi Defender Guard (v1.2.1)</h1>
   <p>
     <strong>AhBi Defender Guard</strong>는 Windows 10/11 환경에서 Microsoft Defender 바이러스 백신의
     <strong>경로(Path)</strong>, <strong>확장자(Extension)</strong>, <strong>프로세스(Process)</strong> 검사 예외 규칙을
@@ -62,7 +62,7 @@
   <h2>✨ 주요 기능</h2>
   <ul>
     <li><strong>통합 자동 분류 등록</strong>: 여러 줄 입력 시 경로·확장자·프로세스를 자동 판별하고 중복 없이 등록합니다. (<code>Ctrl+Enter</code>)</li>
-    <li><strong>환경 변수 및 파일 탐색</strong>: <code>%USERPROFILE%\</code>, <code>%LOCALAPPDATA%\</code>, <code>%ProgramFiles%\</code> 프리픽스 및 폴더·파일·실행 파일 선택 지원</li>
+    <li><strong>환경 변수, 파일 탐색 &amp; 실행 프로세스 조회</strong>: <code>%USERPROFILE%\</code>, <code>%LOCALAPPDATA%\</code>, <code>%ProgramFiles%\</code> 프리픽스, 파일·폴더 선택 및 현재 실행 중인 프로세스 목록 조회·다중 선택 지원</li>
     <li><strong>원클릭 개발/가상화 프리셋</strong>: Node.js, .NET/C++, IDE, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋 적용</li>
     <li><strong>백업 및 PowerShell 복원</strong>: <code>.txt</code> / <code>.json</code> 내보내기·가져오기 및 <code>Add-MpPreference</code> <code>.ps1</code> 스크립트 생성</li>
     <li><strong>실시간 자동 업데이트</strong>: GitHub Releases API로 최신 버전을 확인하여 새 버전 발견 시 업데이트 버튼·버전 정보·릴리스 경로가 포함된 팝업을 자동 표시합니다.</li>
@@ -74,7 +74,7 @@
     <li><strong>포터블 단일 실행 파일(Portable)</strong>: 무설치 실행용 <code>AhBi-Defender-Guard-Portable-&lt;version&gt;.exe</code> 및 <code>AhBi-Defender-Guard-Tauri-Portable-&lt;version&gt;.exe</code> 제공</li>
     <li><strong>기존 설치 감지</strong>: 제거 후 재설치 / 덮어쓰기 / 설치 중단 선택 지원</li>
     <li><strong>무인 설치</strong>: <code>AhBi-Defender-Guard-Setup-&lt;version&gt;.exe /S</code></li>
-    <li><strong>방화벽 사전 등록</strong>: 기본 이름(<code>AhBi Defender Guard</code>)과 버전 포함 이름(<code>AhBi Defender Guard v&lt;version&gt;</code>) 규칙 자동 등록 및 제거 시 정리</li>
+    <li><strong>방화벽 사전 등록 및 정리</strong>: 이전 버전 규칙을 정리하고 기본 이름(<code>AhBi Defender Guard</code>)과 버전 포함 이름(<code>AhBi Defender Guard v&lt;version&gt;</code>) 규칙 자동 등록 및 제거 시 정리</li>
   </ul>
 
   <h2>🏷️ 버전 관리 (SemVer 2.0.0) &amp; 저장소 보안</h2>

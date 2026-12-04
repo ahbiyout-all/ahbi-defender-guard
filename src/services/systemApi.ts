@@ -1,4 +1,4 @@
-import { DefenderExclusions, DefenderStatus } from '@/types';
+import { DefenderExclusions, DefenderStatus, RunningProcessItem } from '@/types';
 import { getPowerShellCommandForAction } from './powerShellCommands';
 import { safeStorage } from '@/utils/safeStorage';
 import { WinpeDialog } from '@/lib/winpeDialog';
@@ -53,6 +53,20 @@ function getWebDefenderStatus(): DefenderStatus {
     signatureVersion: '1.419.512.0',
     lastSynced: new Date().toLocaleTimeString()
   };
+}
+
+function getWebSampleProcesses(): RunningProcessItem[] {
+  return [
+    { name: 'Code.exe', count: 6, path: 'C:\\Users\\Developer\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe', memoryMb: 482.4 },
+    { name: 'docker.exe', count: 2, path: 'C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe', memoryMb: 128.6 },
+    { name: 'explorer.exe', count: 1, path: 'C:\\Windows\\explorer.exe', memoryMb: 94.2 },
+    { name: 'git.exe', count: 2, path: 'C:\\Program Files\\Git\\cmd\\git.exe', memoryMb: 36.8 },
+    { name: 'msedgewebview2.exe', count: 5, path: 'C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\msedgewebview2.exe', memoryMb: 312.5 },
+    { name: 'node.exe', count: 4, path: 'C:\\Program Files\\nodejs\\node.exe', memoryMb: 264.1 },
+    { name: 'powershell.exe', count: 1, path: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', memoryMb: 68.0 },
+    { name: 'python.exe', count: 2, path: 'C:\\Users\\Developer\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', memoryMb: 185.3 },
+    { name: 'rust-analyzer.exe', count: 1, path: 'C:\\Users\\Developer\\.cargo\\bin\\rust-analyzer.exe', memoryMb: 410.7 }
+  ];
 }
 
 export const systemApi = {
@@ -157,6 +171,10 @@ export const systemApi = {
       if (action === 'defender-clear-all') {
         saveStoredExclusions({ paths: [], extensions: [], processes: [] });
         return { success: true, output: 'All exclusions cleared' };
+      }
+
+      if (action === 'system-get-processes') {
+        return { success: true, output: JSON.stringify(getWebSampleProcesses()) };
       }
 
       return { success: false, error: `Unsupported action: ${action}` };
@@ -280,6 +298,143 @@ export const systemApi = {
     }
 
     return false;
+  },
+
+  extractJsonFromOutput: <T = any>(rawOutput?: string): T | null => {
+    if (!rawOutput) return null;
+    const trimmed = rawOutput.replace(/^\uFEFF/, '').trim();
+    if (!trimmed) return null;
+    try {
+      return JSON.parse(trimmed) as T;
+    } catch {
+      const jsonLine = trimmed
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find((line) => line.startsWith('{') || line.startsWith('['));
+      if (!jsonLine) return null;
+      try {
+        return JSON.parse(jsonLine) as T;
+      } catch {
+        return null;
+      }
+    }
+  },
+
+  isPortableRuntime: async (): Promise<boolean> => {
+    if (typeof window !== 'undefined' && window.electron?.getPath) {
+      try {
+        const p = await window.electron.getPath('portable-file');
+        return Boolean(p);
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  },
+
+  saveTextFile: async (
+    defaultFilename: string,
+    content: string,
+    filters?: { name: string; extensions: string[] }[],
+    mime = 'text/plain;charset=utf-8'
+  ): Promise<{ success: boolean; canceled?: boolean; path?: string; error?: string }> => {
+    if (isTauri()) {
+      try {
+        const { save } = await import('@tauri-apps/plugin-dialog');
+        const selectedPath = await save({
+          defaultPath: defaultFilename,
+          filters: filters?.map((f) => ({ name: f.name, extensions: f.extensions }))
+        });
+        if (!selectedPath) {
+          return { success: false, canceled: true };
+        }
+        const sepIdx = Math.max(selectedPath.lastIndexOf('\\'), selectedPath.lastIndexOf('/'));
+        const folder = sepIdx > 0 ? selectedPath.slice(0, sepIdx) : undefined;
+        const filename = sepIdx >= 0 ? selectedPath.slice(sepIdx + 1) : selectedPath;
+        const res = await invoke<{ success: boolean; output?: string; error?: string }>('save_file', {
+          filename,
+          content,
+          folder
+        });
+        return { success: Boolean(res?.success), path: res?.output, error: res?.error };
+      } catch (err: any) {
+        return { success: false, error: err?.message || String(err) };
+      }
+    }
+
+    if (typeof window !== 'undefined' && window.electron?.showSaveDialog && window.electron?.saveFile) {
+      try {
+        const dialogRes = await window.electron.showSaveDialog({
+          defaultPath: defaultFilename,
+          filters
+        });
+        if (dialogRes.canceled || !dialogRes.filePath) {
+          return { success: false, canceled: true };
+        }
+        const target = dialogRes.filePath;
+        const sepIdx = Math.max(target.lastIndexOf('\\'), target.lastIndexOf('/'));
+        const folder = sepIdx > 0 ? target.slice(0, sepIdx) : undefined;
+        const filename = sepIdx >= 0 ? target.slice(sepIdx + 1) : target;
+        return await window.electron.saveFile({ filename, content, folder });
+      } catch (err: any) {
+        return { success: false, error: err?.message || String(err) };
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      const needsBom = !defaultFilename.toLowerCase().endsWith('.json') && !content.startsWith('\uFEFF');
+      const blob = new Blob([(needsBom ? '\uFEFF' : '') + content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = defaultFilename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      return { success: true, path: defaultFilename };
+    }
+
+    return { success: false, error: 'File export unavailable in current runtime.' };
+  },
+
+  getRunningProcesses: async (): Promise<{
+    success: boolean;
+    processes: RunningProcessItem[];
+    error?: string;
+  }> => {
+    const res = await systemApi.executeSystemAction('system-get-processes');
+    if (!res.success || !res.output) {
+      return {
+        success: false,
+        processes: [],
+        error: res.error || res.output?.replace(/^::ERROR::/, '') || 'Failed to query running processes.'
+      };
+    }
+
+    try {
+      const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+      if (!parsed) {
+        return { success: true, processes: [] };
+      }
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      const normalized: RunningProcessItem[] = list
+        .filter((item) => item && typeof item.name === 'string' && item.name.trim().length > 0)
+        .map((item) => ({
+          name: String(item.name).trim(),
+          count: Math.max(1, Number(item.count) || 1),
+          path: typeof item.path === 'string' && item.path.trim() ? item.path.trim() : undefined,
+          memoryMb: typeof item.memoryMb === 'number' && !Number.isNaN(item.memoryMb) ? item.memoryMb : undefined
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return { success: true, processes: normalized };
+    } catch (err: any) {
+      return {
+        success: false,
+        processes: [],
+        error: err?.message || 'Failed to parse running process list.'
+      };
+    }
   },
 
   getRuntimeAppVersion: async (): Promise<string | null> => {

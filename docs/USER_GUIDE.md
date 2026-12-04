@@ -1,6 +1,6 @@
 # AhBi Defender Guard 사용자 가이드
 
-**버전**: v1.1.1
+**버전**: v1.2.1
 
 ---
 
@@ -15,6 +15,7 @@
   - Windows 탐색기 "경로로 복사" 문자열의 양끝 따옴표(`"`)는 자동으로 제거됩니다.
   - `Ctrl+Enter`(macOS: `Cmd+Enter`)로 입력창 내용을 즉시 등록할 수 있습니다.
   - `%USERPROFILE%\`, `%LOCALAPPDATA%\`, `%ProgramFiles%\` 접두사 버튼 및 파일·폴더·`.exe` 탐색 버튼을 지원합니다.
+  - `자동` 또는 `프로세스` 모드에서 **현재 프로세스 불러오기** 버튼을 누르면 실행 중인 Windows 프로세스 목록을 검색·정렬(이름순/메모리순)하여 다중 선택으로 입력창에 한 번에 추가할 수 있습니다.
   - 대소문자를 구분하지 않고 이미 등록된 항목이나 입력 내 중복 항목은 자동으로 걸러집니다.
 
 ---
@@ -32,7 +33,7 @@
 - **추천 프리셋 (Presets)**: Node.js/웹, Visual Studio/.NET/C++, VS Code & JetBrains IDE, Python/로컬 AI, Rust & Go, WSL2/Docker/VM 등 6종 개발 워크로드 프리셋에서 미등록 항목만 선별해 일괄 추가할 수 있습니다.
 - **스크립트 / 백업 (PowerShell)**:
   - 현재 등록된 모든 예외를 `Add-MpPreference` 기반 `.ps1` 복구 스크립트로 복사하거나 저장합니다.
-  - `[Paths]`, `[Extensions]`, `[Processes]` 섹션 형식의 `.txt` 또는 구조화된 `.json` 파일로 내보내고 일괄 가져오기를 실행할 수 있습니다. (가져오기 시 중복 항목은 자동 제외)
+  - `[Paths]`, `[Extensions]`, `[Processes]` 섹션 형식의 `.txt` 또는 구조화된 `.json` 파일로 OS 저장 창을 통해 내보내고 일괄 가져오기를 실행할 수 있습니다. (가져오기 시 중복 항목은 자동 제외되며, `.json` 파일은 표준 UTF-8로 저장됩니다.)
 
 ---
 
@@ -43,5 +44,5 @@
   - **포터블(Portable)**: 설치 과정 없이 `AhBi-Defender-Guard-Portable-<version>.exe` 또는 `AhBi-Defender-Guard-Tauri-Portable-<version>.exe`를 USB·작업 폴더에서 바로 관리자 권한으로 실행할 수 있습니다.
 - **기존 설치 감지**: 설치 프로그램 실행 시 이미 설치된 버전이 있으면 기존 버전 제거 후 재설치, 덮어쓰기, 또는 취소를 선택할 수 있습니다.
 - **무인 설치(Silent Install)**: 명령줄에서 `AhBi-Defender-Guard-Setup-<version>.exe /S` (경로 지정 시 `/D=C:\CustomPath`)를 실행합니다.
-- **Windows 방화벽**: 설치 중 `AhBi Defender Guard`와 `AhBi Defender Guard v<version>` 규칙이 자동으로 등록됩니다.
-- **실시간 자동 업데이트**: 실행 시 및 주기적으로 `AhBiYout-all/ahbi-defender-guard` GitHub Releases에서 새 버전이 감지되면 업데이트 알림 팝업(현재/최신 버전, 릴리스 경로, 변경 사항, 업데이트 버튼)이 자동으로 열립니다. 하단 푸터의 **업데이트 확인**으로도 수동 확인이 가능합니다.
+- **Windows 방화벽**: 설치 및 제거 시 구버전 규칙(`AhBi Defender Guard*`)을 정리하고 `AhBi Defender Guard`와 `AhBi Defender Guard v<version>` 규칙을 자동으로 등록·정리합니다.
+- **실시간 자동 업데이트**: 실행 시 및 주기적으로 `AhBiYout-all/ahbi-defender-guard` GitHub Releases에서 새 버전이 감지되면 업데이트 알림 팝업(현재/최신 버전, 릴리스 경로, 변경 사항, 업데이트 버튼)이 자동으로 열리며, 포터블 실행 시 포터블 자산을 우선 안내합니다. 하단 푸터의 **업데이트 확인**으로도 수동 확인이 가능합니다.

@@ -40,6 +40,7 @@ function getPowerShellPath() {
 function executePowerShell(command) {
   return new Promise((resolve) => {
     const fullScript = [
+      'chcp 65001 >$null;',
       '[Console]::InputEncoding = [System.Text.Encoding]::UTF8;',
       '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
       '$OutputEncoding = [System.Text.Encoding]::UTF8;',
@@ -88,11 +89,17 @@ function executePowerShell(command) {
       const stdout = stdoutBuf.includes(0x00) ? stdoutBuf.toString('utf16le') : stdoutBuf.toString('utf8');
       const stderr = stderrBuf.includes(0x00) ? stderrBuf.toString('utf16le') : stderrBuf.toString('utf8');
       const cleanStderr = stderr.replace(/#< CLIXML[\s\S]*$/, '').trim();
+      const markerLine = stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find((line) => line.startsWith('::ERROR::'));
+      const markerError = markerLine ? markerLine.slice('::ERROR::'.length).trim() : '';
+      const resolvedError = markerError || cleanStderr;
 
       resolve({
-        success: code === 0 && !stdout.includes('::ERROR::'),
+        success: code === 0 && !markerLine,
         output: stdout.trim(),
-        error: cleanStderr
+        error: resolvedError
       });
     });
 
@@ -124,7 +131,7 @@ function ensureAdministratorPrivileges() {
       const argList = forwardArgs.map((a) => `'${a.replace(/'/g, "''")}'`).join(', ');
       const psCommand = `Start-Process -FilePath '${escapedExe}' -ArgumentList @(${argList}) -Verb RunAs`;
 
-      const child = spawn('powershell.exe', [
+      const child = spawn(getPowerShellPath(), [
         '-NoProfile',
         '-ExecutionPolicy', 'Bypass',
         '-WindowStyle', 'Hidden',
@@ -199,10 +206,16 @@ ipcMain.handle('show-save-dialog', async (_event, options) => {
 
 ipcMain.handle('save-file', async (_event, { filename, content, folder }) => {
   try {
+    const safeName = path.basename(String(filename || '').trim());
+    if (!safeName) {
+      return { success: false, error: 'Invalid filename.' };
+    }
     const baseDir = folder && path.isAbsolute(folder) ? folder : app.getPath('desktop');
     if (!fs.existsSync(baseDir)) fs.mkdirSync(baseDir, { recursive: true });
-    const fullPath = path.join(baseDir, filename);
-    fs.writeFileSync(fullPath, '\uFEFF' + content, 'utf8');
+    const fullPath = path.join(baseDir, safeName);
+    const text = String(content ?? '');
+    const needsBom = !safeName.toLowerCase().endsWith('.json') && !text.startsWith('\uFEFF');
+    fs.writeFileSync(fullPath, (needsBom ? '\uFEFF' : '') + text, 'utf8');
     return { success: true, path: fullPath };
   } catch (error) {
     return { success: false, error: error.message };
@@ -228,11 +241,11 @@ ipcMain.handle('restart-as-admin', async () => {
   const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
   const escapedExe = exePath.replace(/'/g, "''");
   const psCommand = !app.isPackaged
-    ? `Start-Process -FilePath '${escapedExe}' -ArgumentList @('${__dirname.replace(/'/g, "''")}') -Verb RunAs`
-    : `Start-Process -FilePath '${escapedExe}' -Verb RunAs`;
+    ? `Start-Process -FilePath '${escapedExe}' -ArgumentList @('${__dirname.replace(/'/g, "''")}', '--elevated') -Verb RunAs`
+    : `Start-Process -FilePath '${escapedExe}' -ArgumentList @('--elevated') -Verb RunAs`;
 
   try {
-    const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psCommand], {
+    const child = spawn(getPowerShellPath(), ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', psCommand], {
       detached: true,
       stdio: 'ignore'
     });
@@ -288,7 +301,8 @@ ipcMain.handle('execute-system-action', async (_event, { action, payload }) => {
     'defender-remove-exclusion',
     'defender-bulk-add',
     'defender-bulk-remove',
-    'defender-clear-all'
+    'defender-clear-all',
+    'system-get-processes'
   ]);
 
   if (!allowedActions.has(action)) {

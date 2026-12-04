@@ -49,7 +49,10 @@
 
 !macro customInstall
   DetailPrint "Registering Windows Firewall rules silently..."
-  ; Clean stale base or current versioned rules
+  ; Clean all prior/current base or versioned rules so overwrite upgrades do not leave orphaned version rules
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -DisplayName $\'AhBi Defender Guard*$\' -ErrorAction SilentlyContinue"'
+  Pop $0
+  Pop $1
   nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="AhBi Defender Guard"'
   Pop $0
   Pop $1
@@ -76,6 +79,9 @@
 
 !macro customUnInstall
   DetailPrint "Cleaning up Windows Firewall rules..."
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -DisplayName $\'AhBi Defender Guard*$\' -ErrorAction SilentlyContinue"'
+  Pop $0
+  Pop $1
   nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="AhBi Defender Guard"'
   Pop $0
   Pop $1

@@ -191,8 +191,16 @@ async fn save_file(filename: String, content: String, folder: Option<String>) ->
         }
     }
 
+    let is_json = safe_name.to_ascii_lowercase().ends_with(".json");
+    let has_bom = content.starts_with('\u{FEFF}');
+    let payload = if is_json || has_bom {
+        content
+    } else {
+        format!("\u{FEFF}{}", content)
+    };
+
     path.push(safe_name);
-    match fs::write(&path, format!("\u{FEFF}{}", content)) {
+    match fs::write(&path, payload) {
         Ok(_) => CommandResult {
             success: true,
             output: Some(path.to_string_lossy().into_owned()),

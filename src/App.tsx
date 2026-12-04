@@ -71,7 +71,7 @@ const App: React.FC = () => {
         ]);
 
         if (exclRes.success && exclRes.output) {
-          const parsed = JSON.parse(exclRes.output) || {};
+          const parsed = systemApi.extractJsonFromOutput<any>(exclRes.output) || {};
           const next: DefenderExclusions = {
             paths: ensureArray(parsed.paths ?? parsed.Paths),
             extensions: ensureArray(parsed.extensions ?? parsed.Extensions),
@@ -108,21 +108,17 @@ const App: React.FC = () => {
         }
 
         if (statusRes.success && statusRes.output) {
-          try {
-            const st = JSON.parse(statusRes.output);
-            if (st && typeof st === 'object') {
-              const statusObj: DefenderStatus = {
-                realTimeProtectionEnabled: Boolean(st.realTimeProtectionEnabled),
-                antivirusEnabled: Boolean(st.antivirusEnabled),
-                tamperProtected: Boolean(st.tamperProtected),
-                engineVersion: String(st.engineVersion || ''),
-                signatureVersion: String(st.signatureVersion || ''),
-                lastSynced: new Date().toLocaleTimeString([], { hour12: false })
-              };
-              setDefenderStatus(statusObj);
-            }
-          } catch {
-            // ignore status parse error
+          const st = systemApi.extractJsonFromOutput<any>(statusRes.output);
+          if (st && typeof st === 'object') {
+            const statusObj: DefenderStatus = {
+              realTimeProtectionEnabled: Boolean(st.realTimeProtectionEnabled),
+              antivirusEnabled: Boolean(st.antivirusEnabled),
+              tamperProtected: Boolean(st.tamperProtected),
+              engineVersion: String(st.engineVersion || ''),
+              signatureVersion: String(st.signatureVersion || ''),
+              lastSynced: new Date().toLocaleTimeString([], { hour12: false })
+            };
+            setDefenderStatus(statusObj);
           }
         }
       } catch (err: any) {
@@ -149,7 +145,8 @@ const App: React.FC = () => {
       if (runtimeVer) {
         setAppVersion(runtimeVer);
       }
-      const res = await checkForUpdates(activeVer, systemApi.getRuntimeFlavor());
+      const isPortable = await systemApi.isPortableRuntime();
+      const res = await checkForUpdates(activeVer, systemApi.getRuntimeFlavor(), isPortable);
       setUpdateResult(res);
 
       if (manual) {
@@ -179,24 +176,34 @@ const App: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [runUpdateCheck, updateModalOpen]);
 
-  const handleExportTxt = () => {
+  const handleExportTxt = async () => {
     const content = formatExclusionTxt(exclusions);
     const filename = `defender_exclusions_${new Date().toISOString().slice(0, 10)}.txt`;
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const res = await systemApi.saveTextFile(
+      filename,
+      content,
+      [{ name: 'Text Files', extensions: ['txt'] }],
+      'text/plain;charset=utf-8'
+    );
+    if (res.canceled) return;
 
-    addActivityLog({
-      action: 'export',
-      summary: lang === 'KO' ? `예외 목록 내보내기: ${filename}` : `Exported exclusions: ${filename}`,
-      status: 'success'
-    });
+    if (res.success) {
+      addActivityLog({
+        action: 'export',
+        summary: lang === 'KO' ? `예외 목록 내보내기: ${filename}` : `Exported exclusions: ${filename}`,
+        detail: res.path,
+        status: 'success'
+      });
+    } else {
+      const errMsg = res.error || (lang === 'KO' ? '예외 목록 내보내기에 실패했습니다.' : 'Failed to export exclusions.');
+      setStatusNotice(errMsg);
+      addActivityLog({
+        action: 'export',
+        summary: lang === 'KO' ? '예외 목록 내보내기 실패' : 'Failed to export exclusions',
+        detail: errMsg,
+        status: 'error'
+      });
+    }
   };
 
   const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -274,7 +281,20 @@ const App: React.FC = () => {
         await fetchExclusions(false);
         setActiveView('exclusions');
       } else {
-        setStatusNotice(res.error || (lang === 'KO' ? '가져오기 실패' : 'Import failed'));
+        const errMsg =
+          res.error ||
+          res.output?.replace(/^::ERROR::/, '') ||
+          (lang === 'KO' ? '가져오기 실패' : 'Import failed');
+        setStatusNotice(errMsg);
+        addActivityLog({
+          action: 'import',
+          summary:
+            lang === 'KO'
+              ? `파일 일괄 가져오기 실패 (${file.name})`
+              : `Failed to import ${file.name}`,
+          detail: errMsg,
+          status: 'error'
+        });
       }
     };
     reader.readAsText(file);

@@ -1,3 +1,59 @@
+# 🛠 AhBi Defender Guard v1.2.1 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.2.1 (코드 심층 점검 기반 보안·안정성·파일 저장 및 인스톨러 개선)
+- **배포일**: 2026년 12월 4일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 데스크톱 파일 내보내기(Save Dialog) 통합 및 JSON 인코딩 오류 수정
+- `systemApi.saveTextFile()`을 신설하고 상단 **내보내기(.txt)** 및 **스크립트/백업(.ps1, .txt, .json)** 워크스페이스와 연동해 Electron/Tauri 환경에서 OS 기본 저장 위치 선택 다이얼로그와 디스크 저장을 사용하도록 개선했습니다. (저장 취소 시 불필요한 작업 기록 생략 및 저장 실패 시 오류 로그·알림 표시)
+- Electron `main.js` 및 Tauri `src-tauri/src/lib.rs`의 `save-file`/`save_file` 핸들러가 `.json` 백업 파일에는 UTF-8 BOM(`\uFEFF`)을 추가하지 않도록 수정해 외부 JSON 파서 호환성을 확보했으며, `.ps1`/`.txt`는 기존처럼 BOM 중복 없이 UTF-8 BOM으로 저장됩니다.
+
+### 2. Electron IPC 오류 전달·경로 보안 및 PowerShell 파싱 안정화
+- `main.js` `executePowerShell`에서 `chcp 65001 >$null;`로 코드페이지를 고정하고 `::ERROR::` 마커의 실제 오류 원문을 `error` 필드로 추출·전달하도록 수정해, Electron 환경에서 디펜더 등록/가져오기 실패 원인이 누락되던 문제를 해결했습니다.
+- `main.js` `save-file`에 `path.basename()` 경로 이탈 방어 로직을 추가하고, `restart-as-admin` 및 자동 권한 상승 루틴이 `getPowerShellPath()` 절대 경로 및 `--elevated` 플래그를 일관되게 사용하도록 보완했습니다.
+- `systemApi.extractJsonFromOutput()`을 도입해 PowerShell 표준 출력 앞뒤에 경고나 공백이 섞여도 예외 목록 및 디펜더 상태 JSON을 안정적으로 파싱하며, `system-get-processes`에서 `.exe` 중복 접미사(`foo.exe.exe`)가 붙지 않도록 가드를 추가했습니다.
+
+### 3. 포터블(Portable) 자동 업데이트 매칭, UI 접근성 및 인스톨러 방화벽 정리
+- Electron 포터블 런타임(`PORTABLE_EXECUTABLE_FILE`) 감지(`systemApi.isPortableRuntime()`)를 연동해 포터블 버전으로 실행 중일 때는 GitHub Releases에서 `*Portable*.exe` 업데이트 자산을 우선 안내하도록 개선했습니다.
+- `ExclusionsWorkspace` 목록 동기화 후 존재하지 않는 `selectedIds` 선택 상태를 자동 정리하고, `ProcessPickerModal` 행을 시맨틱 `<label>` 구조로 개선해 키보드·스크린 리더 접근성을 높였습니다.
+- Electron(`build/installer.nsh`) 및 Tauri(`build/tauri-installer-hooks.nsh`) NSIS 설치·제거 훅에 `Remove-NetFirewallRule -DisplayName 'AhBi Defender Guard*'` 와일드카드 정리를 추가해 덮어쓰기 업그레이드 시 구버전(`v1.x.x`) 방화벽 규칙이 잔류하지 않도록 수정했습니다.
+
+---
+
+# 🛠 AhBi Defender Guard v1.2.0 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.2.0 (실행 중인 Windows 프로세스 목록 조회 및 다중 선택 기능 추가)
+- **배포일**: 2026년 12월 4일
+- **구분**: 마이너(MINOR)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 예외 항목 등록 — 현재 실행 중인 프로세스 불러오기 기능 신설
+- **실행 프로세스 피커 모달(`ProcessPickerModal.tsx`) 추가**: 예외 항목 등록 영역의 `자동` 및 `프로세스` 모드에서 **현재 프로세스 불러오기** 버튼으로 실행 중인 프로세스(`.exe`) 목록을 실시간 조회해 선택할 수 있습니다.
+- **프로세스 조회 백엔드 브릿지 연동**: `powerShellCommands.ts`에 `system-get-processes`(`Get-Process` 기반 이름별 그룹화, 실행 인스턴스 수, 실행 경로, 메모리 사용량 집계) 커맨드를 추가하고, `main.js` IPC 허용 목록과 `systemApi.getRunningProcesses()`를 확장했습니다.
+- **검색·정렬·중복 필터링 지원**: 이름순/메모리순 정렬, 프로세스명·경로 실시간 검색, 이미 디펜더에 등록된 프로세스 숨기기/표시 및 표시 항목 전체 선택 기능을 제공합니다.
+
+---
+
+# 🛠 AhBi Defender Guard v1.1.2 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.1.2 (Tauri Windows `TaskDialogIndirect` 프로시저 시작 지점 오류 수정)
+- **배포일**: 2026년 12월 4일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. Windows Common Controls v6 매니페스트 종속성 누락 수정
+- `src-tauri/build.rs`에서 커스텀 UAC 관리자 매니페스트(`src-tauri/admin.manifest`)를 적용할 때 Tauri 기본 매니페스트의 `Microsoft.Windows.Common-Controls` (`6.0.0.0`) 종속성이 누락되어, 실행 시 `comctl32.dll` v5가 로드되면서 `TaskDialogIndirect` 시작 지점을 찾지 못하던 오류를 해결했습니다.
+- `src-tauri/admin.manifest`에 `Microsoft.Windows.Common-Controls` v6 종속성 블록을 추가하고 `src-tauri/build.rs` 및 CI 캐시 키가 매니페스트 변경을 즉시 추적하도록 보완했습니다.
+
+---
+
 # 🛠 AhBi Defender Guard v1.1.1 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요

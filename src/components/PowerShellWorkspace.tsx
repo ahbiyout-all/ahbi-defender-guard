@@ -3,6 +3,7 @@ import { Check, Copy, Download, Upload } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { sanitizeForPowerShell } from '@/utils/security';
 import { formatExclusionTxt } from '@/utils/exclusionClassifier';
+import { systemApi } from '@/services/systemApi';
 
 interface PowerShellWorkspaceProps {
   onImportClick: () => void;
@@ -11,6 +12,7 @@ interface PowerShellWorkspaceProps {
 export const PowerShellWorkspace: React.FC<PowerShellWorkspaceProps> = ({ onImportClick }) => {
   const { lang, exclusions, addActivityLog } = useAppStore();
   const [copied, setCopied] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const scriptText = useMemo(() => {
     const lines: string[] = [
@@ -53,18 +55,6 @@ export const PowerShellWorkspace: React.FC<PowerShellWorkspaceProps> = ({ onImpo
     return lines.join('\r\n');
   }, [exclusions]);
 
-  const downloadBlob = (content: string, filename: string, mime: string) => {
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
   const handleCopyScript = async () => {
     try {
       await navigator.clipboard.writeText(scriptText);
@@ -75,34 +65,91 @@ export const PowerShellWorkspace: React.FC<PowerShellWorkspaceProps> = ({ onImpo
     }
   };
 
-  const handleDownloadPs1 = () => {
+  const handleDownloadPs1 = async () => {
+    setSaveError(null);
     const filename = `defender_exclusions_${new Date().toISOString().slice(0, 10)}.ps1`;
-    downloadBlob('\uFEFF' + scriptText, filename, 'text/plain;charset=utf-8');
-    addActivityLog({
-      action: 'export',
-      summary: lang === 'KO' ? `PowerShell 스크립트 저장: ${filename}` : `Exported PS1: ${filename}`,
-      status: 'success'
-    });
+    const res = await systemApi.saveTextFile(
+      filename,
+      scriptText,
+      [{ name: 'PowerShell Script', extensions: ['ps1'] }],
+      'text/plain;charset=utf-8'
+    );
+    if (res.canceled) return;
+    if (res.success) {
+      addActivityLog({
+        action: 'export',
+        summary: lang === 'KO' ? `PowerShell 스크립트 저장: ${filename}` : `Exported PS1: ${filename}`,
+        detail: res.path,
+        status: 'success'
+      });
+    } else {
+      const msg = res.error || (lang === 'KO' ? '.ps1 저장 실패' : 'Failed to save .ps1');
+      setSaveError(msg);
+      addActivityLog({
+        action: 'export',
+        summary: lang === 'KO' ? 'PowerShell 스크립트 저장 실패' : 'Failed to save PS1',
+        detail: msg,
+        status: 'error'
+      });
+    }
   };
 
-  const handleDownloadTxt = () => {
+  const handleDownloadTxt = async () => {
+    setSaveError(null);
     const filename = `defender_exclusions_${new Date().toISOString().slice(0, 10)}.txt`;
-    downloadBlob(formatExclusionTxt(exclusions), filename, 'text/plain;charset=utf-8');
-    addActivityLog({
-      action: 'export',
-      summary: lang === 'KO' ? `TXT 목록 내보내기: ${filename}` : `Exported TXT: ${filename}`,
-      status: 'success'
-    });
+    const res = await systemApi.saveTextFile(
+      filename,
+      formatExclusionTxt(exclusions),
+      [{ name: 'Text Files', extensions: ['txt'] }],
+      'text/plain;charset=utf-8'
+    );
+    if (res.canceled) return;
+    if (res.success) {
+      addActivityLog({
+        action: 'export',
+        summary: lang === 'KO' ? `TXT 목록 내보내기: ${filename}` : `Exported TXT: ${filename}`,
+        detail: res.path,
+        status: 'success'
+      });
+    } else {
+      const msg = res.error || (lang === 'KO' ? '.txt 내보내기 실패' : 'Failed to export .txt');
+      setSaveError(msg);
+      addActivityLog({
+        action: 'export',
+        summary: lang === 'KO' ? 'TXT 목록 내보내기 실패' : 'Failed to export TXT',
+        detail: msg,
+        status: 'error'
+      });
+    }
   };
 
-  const handleDownloadJson = () => {
+  const handleDownloadJson = async () => {
+    setSaveError(null);
     const filename = `defender_exclusions_${new Date().toISOString().slice(0, 10)}.json`;
-    downloadBlob(JSON.stringify(exclusions, null, 2), filename, 'application/json;charset=utf-8');
-    addActivityLog({
-      action: 'export',
-      summary: lang === 'KO' ? `JSON 백업 내보내기: ${filename}` : `Exported JSON: ${filename}`,
-      status: 'success'
-    });
+    const res = await systemApi.saveTextFile(
+      filename,
+      JSON.stringify(exclusions, null, 2),
+      [{ name: 'JSON Files', extensions: ['json'] }],
+      'application/json;charset=utf-8'
+    );
+    if (res.canceled) return;
+    if (res.success) {
+      addActivityLog({
+        action: 'export',
+        summary: lang === 'KO' ? `JSON 백업 내보내기: ${filename}` : `Exported JSON: ${filename}`,
+        detail: res.path,
+        status: 'success'
+      });
+    } else {
+      const msg = res.error || (lang === 'KO' ? '.json 내보내기 실패' : 'Failed to export .json');
+      setSaveError(msg);
+      addActivityLog({
+        action: 'export',
+        summary: lang === 'KO' ? 'JSON 백업 내보내기 실패' : 'Failed to export JSON',
+        detail: msg,
+        status: 'error'
+      });
+    }
   };
 
   return (
@@ -155,10 +202,16 @@ export const PowerShellWorkspace: React.FC<PowerShellWorkspaceProps> = ({ onImpo
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
             {lang === 'KO'
-              ? '[Paths], [Extensions], [Processes] 섹션 형식의 .txt 파일을 가져오거나 백업을 저장합니다.'
-              : 'Import .txt files formatted with [Paths], [Extensions], and [Processes] sections, or export a snapshot.'}
+              ? '[Paths], [Extensions], [Processes] 섹션 형식의 .txt 또는 .json 파일을 가져오거나 백업을 저장합니다.'
+              : 'Import .txt or .json files formatted with [Paths], [Extensions], and [Processes] sections, or export a snapshot.'}
           </p>
         </div>
+
+        {saveError && (
+          <p className="text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
+            {saveError}
+          </p>
+        )}
 
         <div className="space-y-2.5">
           <button
@@ -167,7 +220,7 @@ export const PowerShellWorkspace: React.FC<PowerShellWorkspaceProps> = ({ onImpo
             className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer"
           >
             <Upload className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span>{lang === 'KO' ? '.txt 파일에서 일괄 가져오기' : 'Import from .txt File'}</span>
+            <span>{lang === 'KO' ? '.txt / .json 파일에서 가져오기' : 'Import .txt / .json File'}</span>
           </button>
 
           <button

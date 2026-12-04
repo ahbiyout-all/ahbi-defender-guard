@@ -1,6 +1,6 @@
 # AhBi Defender Guard 개발 및 빌드 가이드
 
-**버전**: v1.1.1  
+**버전**: v1.2.1  
 **저장소**: `https://github.com/AhBiYout-all/ahbi-defender-guard`
 
 ---
@@ -90,13 +90,13 @@ npm run tauri:dev
 npm run tauri:build
 ```
 
-- `src-tauri/build.rs`가 `admin.manifest`(UAC 관리자 권한)를 바이너리에 내장하며, `src-tauri/capabilities/default.json`으로 Tauri v2 코어 및 파일 다이얼로그 권한을 부여합니다.
+- `src-tauri/build.rs`가 `admin.manifest`(UAC 관리자 권한 및 `Microsoft.Windows.Common-Controls` v6 종속성)를 바이너리에 내장해 `TaskDialogIndirect` 호환성을 보장하며, `src-tauri/capabilities/default.json`으로 Tauri v2 코어 및 파일 다이얼로그 권한을 부여합니다.
 - NSIS 설치 파일(`src-tauri/target/release/bundle/nsis/*-setup.exe`)과 함께 단일 독립 실행 바이너리(`src-tauri/target/release/AhBi-Defender-Guard.exe`)가 생성되며, 릴리스 파이프라인에서 `AhBi-Defender-Guard-Tauri-Portable-<version>.exe`로 패키징됩니다.
-- `build/tauri-installer-hooks.nsh`가 Tauri NSIS 설치 시 기존 설치 삭제/덮어쓰기 확인, `/S` 무인 설치 및 기본/버전 포함 방화벽 규칙 등록을 동일하게 처리합니다.
+- `build/tauri-installer-hooks.nsh`가 Tauri NSIS 설치 시 기존 설치 삭제/덮어쓰기 확인, `/S` 무인 설치 및 구버전 규칙 정리 후 기본/버전 포함 방화벽 규칙 등록을 동일하게 처리합니다.
 
 ---
 
 ## 5. GitHub Actions CI/CD 및 로컬 푸시 규칙
 
-- **릴리스 자동화 (`.github/workflows/release.yml`)**: `main`/`master` 브랜치 푸시, `v*` 태그 푸시 또는 수동 실행(`workflow_dispatch`) 시 `windows-latest` 러너에서 Electron 및 Tauri 설치 파일·포터블 실행 파일 4종(`AhBi-Defender-Guard-Setup-*.exe`, `AhBi-Defender-Guard-Portable-*.exe`, `AhBi-Defender-Guard-Tauri-Setup-*.exe`, `AhBi-Defender-Guard-Tauri-Portable-*.exe`)을 빌드·검증하여 GitHub Release 자산으로 첨부합니다.
+- **릴리스 자동화 (`.github/workflows/release.yml`)**: `main`/`master` 브랜치 푸시, `v*` 태그 푸시 또는 수동 실행(`workflow_dispatch`) 시 `windows-latest` 러너에서 `tsconfig.json`(`src-tauri/target` 제외) 기반 `npm run lint` 검증 후 Electron 및 Tauri 설치 파일·포터블 실행 파일 4종(`AhBi-Defender-Guard-Setup-*.exe`, `AhBi-Defender-Guard-Portable-*.exe`, `AhBi-Defender-Guard-Tauri-Setup-*.exe`, `AhBi-Defender-Guard-Tauri-Portable-*.exe`)을 빌드·검증하여 GitHub Release 자산으로 첨부합니다.
 - **`.gitignore` 및 로컬 푸시 스크립트**: 로컬 전용 자동 푸시 스크립트(`github_push.bat`)와 플랫폼 메타파일(`metadata.json`)은 `.gitignore`로 저장소 업로드 대상에서 제외되며, 푸시 전 버전 범프·동기화·빌드 검증 및 개인 이메일·비밀파일 포함 여부를 자동 점검합니다.

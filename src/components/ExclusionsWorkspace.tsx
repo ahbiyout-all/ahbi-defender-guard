@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
+  Cpu,
   FileCode2,
   Folder,
   HardDrive,
@@ -17,6 +18,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { classifyExclusionInput } from '@/utils/exclusionClassifier';
 import { systemApi } from '@/services/systemApi';
 import { ConfirmModal } from './ConfirmModal';
+import { ProcessPickerModal } from './ProcessPickerModal';
 
 interface ExclusionsWorkspaceProps {
   onRefresh: () => Promise<void>;
@@ -52,6 +54,28 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
     open: boolean;
     mode: 'selected' | 'all';
   }>({ open: false, mode: 'selected' });
+  const [processPickerOpen, setProcessPickerOpen] = useState(false);
+
+  const pendingInputTokens = useMemo(
+    () =>
+      rawInput
+        .split(/[\n,;]+/)
+        .map((s) => s.trim().replace(/^["']|["']$/g, ''))
+        .filter(Boolean),
+    [rawInput]
+  );
+
+  const handleInsertRunningProcesses = (selectedNames: string[]) => {
+    if (selectedNames.length === 0) return;
+    const existingInputSet = new Set(pendingInputTokens.map((t) => t.toLowerCase()));
+    const toAppend = selectedNames.filter((name) => !existingInputSet.has(name.toLowerCase()));
+    if (toAppend.length === 0) return;
+    setRawInput((prev) => {
+      const trimmed = prev.trim();
+      return trimmed ? `${trimmed}\n${toAppend.join('\n')}` : toAppend.join('\n');
+    });
+    setInputError('');
+  };
 
   const classification = useMemo(
     () => classifyExclusionInput(rawInput, inputMode, exclusions),
@@ -65,6 +89,20 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
     exclusions.processes.forEach((pr) => rows.push({ id: `process:${pr}`, type: 'process', value: pr }));
     return rows;
   }, [exclusions]);
+
+  useEffect(() => {
+    const validIds = new Set(allRows.map((r) => r.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+        else changed = true;
+      });
+      return changed ? next : prev;
+    });
+  }, [allRows]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -189,11 +227,15 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
         setRawInput('');
         await onRefresh();
       } else {
-        setInputError(res.error || (lang === 'KO' ? '등록에 실패했습니다.' : 'Registration failed.'));
+        const msg =
+          res.error ||
+          res.output?.replace(/^::ERROR::/, '') ||
+          (lang === 'KO' ? '등록에 실패했습니다.' : 'Registration failed.');
+        setInputError(msg);
         addActivityLog({
           action: 'bulk_add',
           summary: lang === 'KO' ? '예외 등록 실패' : 'Failed to register exclusions',
-          detail: res.error,
+          detail: msg,
           status: 'error'
         });
       }
@@ -492,14 +534,24 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
               </>
             )}
             {(inputMode === 'auto' || inputMode === 'process') && (
-              <button
-                type="button"
-                onClick={() => handleBrowse('exe')}
-                className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Terminal className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>{lang === 'KO' ? '실행 파일(.exe) 선택' : 'Select .exe'}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleBrowse('exe')}
+                  className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Terminal className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>{lang === 'KO' ? '실행 파일(.exe) 선택' : 'Select .exe'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProcessPickerOpen(true)}
+                  className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Cpu className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>{lang === 'KO' ? '현재 프로세스 불러오기' : 'Running Processes'}</span>
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -849,6 +901,15 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
         cancelLabel={lang === 'KO' ? '취소' : 'Cancel'}
         onConfirm={executeConfirmedDelete}
         onCancel={() => setConfirmState({ open: false, mode: 'selected' })}
+      />
+
+      <ProcessPickerModal
+        open={processPickerOpen}
+        lang={lang}
+        existingProcesses={exclusions.processes}
+        pendingInputTokens={pendingInputTokens}
+        onAddProcesses={handleInsertRunningProcesses}
+        onClose={() => setProcessPickerOpen(false)}
       />
     </div>
   );

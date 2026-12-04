@@ -23,6 +23,9 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -DisplayName $\'AhBi Defender Guard*$\' -ErrorAction SilentlyContinue"'
+  Pop $0
+  Pop $1
   nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="AhBi Defender Guard"'
   Pop $0
   Pop $1
@@ -49,6 +52,9 @@
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -DisplayName $\'AhBi Defender Guard*$\' -ErrorAction SilentlyContinue"'
+  Pop $0
+  Pop $1
   nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="AhBi Defender Guard"'
   Pop $0
   Pop $1

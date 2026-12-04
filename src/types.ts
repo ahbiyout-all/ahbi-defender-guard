@@ -10,6 +10,13 @@ export interface DefenderExclusions {
   processes: string[];
 }
 
+export interface RunningProcessItem {
+  name: string;
+  count: number;
+  path?: string;
+  memoryMb?: number;
+}
+
 export interface DefenderStatus {
   realTimeProtectionEnabled: boolean;
   antivirusEnabled: boolean;

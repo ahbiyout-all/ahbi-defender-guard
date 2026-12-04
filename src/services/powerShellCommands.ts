@@ -121,6 +121,32 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
         Write-Output "CLEARED"
       `);
 
+    case 'system-get-processes':
+      return wrapTryCatch(`
+        $procs = Get-Process -ErrorAction SilentlyContinue |
+          Where-Object { $_.ProcessName -and $_.ProcessName -notin @('Idle', 'System', 'Registry', 'Memory Compression', 'Secure System') } |
+          Group-Object ProcessName |
+          ForEach-Object {
+            $first = $_.Group | Select-Object -First 1
+            $exePath = ''
+            try { if ($first.Path) { $exePath = [string]$first.Path } } catch {}
+            $exeName = if ($exePath) { [System.IO.Path]::GetFileName($exePath) } elseif ($_.Name -match '\.exe$') { $_.Name } else { "$($_.Name).exe" }
+            $memSum = ($_.Group | Measure-Object -Property WorkingSet64 -Sum).Sum
+            [PSCustomObject]@{
+              name = $exeName
+              count = $_.Count
+              path = $exePath
+              memoryMb = if ($memSum) { [math]::Round(([double]$memSum / 1MB), 1) } else { 0 }
+            }
+          } |
+          Sort-Object name
+        if (-not $procs) {
+          Write-Output "[]"
+        } else {
+          ConvertTo-Json -InputObject @($procs) -Compress
+        }
+      `);
+
     default:
       return '';
   }
