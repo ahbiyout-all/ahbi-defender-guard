@@ -1,13 +1,13 @@
-# AhBi Defender Guard v1.4.0
+# AhBi Defender Guard v1.5.1
 
-**AhBi Defender Guard**는 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 예외 규칙을 빠르고 안전하게 관리하기 위한 **Windows PC 전용** 애플리케이션입니다.
+**AhBi Defender Guard**는 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 예외 규칙과 실시간 보호·클라우드·랜섬웨어·검사 설정을 빠르고 안전하게 관리하기 위한 **Windows PC 전용** 애플리케이션입니다.
 
 > **지원 플랫폼 안내**: Microsoft Defender (`MpPreference`) 정책은 Windows 운영체제 전용 기능이므로 Android(APK) 및 iOS 환경은 지원하지 않으며 Windows PC 환경만 지원합니다.
 
 ## 주요 기능
 
 - **통합 예외 등록 (Auto / Manual)**: 여러 줄 입력 시 경로(`C:\...`), 확장자(`.log`, `tmp`), 프로세스(`node.exe`)를 자동 분류하여 한 번에 등록합니다. (`Ctrl+Enter` / `Cmd+Enter` 단축키 지원)
-- **Windows Defender 중지 및 시작 제어 모달**: 실시간 보호·동작 모니터링·IOAV 검사·변조 방지(Tamper Protection) 상태를 실시간 확인하고 Defender 보호를 일시 중지하거나 다시 시작할 수 있습니다.
+- **Windows Defender 보안 제어 탭 · 기본값 복원 & 중지/시작 모달**: 실시간 보호·동작 모니터링·IOAV 검사·클라우드(MAPS)·자동 샘플 전송·첫 발견 차단·제어된 폴더 액세스·PUA/네트워크 보호·즉시 검사/정의 업데이트·CPU 제한 및 IP 예외를 통합 관리하고, 기존 예외와 사용자 목록을 유지한 채 **Windows 기본 환경 값으로 일괄 복원**할 수 있습니다.
 - **Windows 환경 변수 빠른 삽입 & 프로세스 불러오기**: `%USERPROFILE%\`, `%LOCALAPPDATA%\`, `%ProgramFiles%\` 프리픽스 삽입, 폴더·파일·실행 파일 탐색 및 **현재 실행 중인 프로세스 목록 조회·다중 선택**을 지원합니다.
 - **검색, 필터링 및 일괄 관리**: 실시간 검색, 타입별 필터링, 다중 선택 삭제, 확인 모달을 통한 안전 초기화(Clear All)를 제공합니다.
 - **개발 및 가상화 프리셋**: Node.js/Web, Visual Studio/.NET/C++, VS Code/JetBrains, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋을 원클릭으로 적용합니다.

@@ -1,3 +1,42 @@
+# 🛠 AhBi Defender Guard v1.5.1 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.5.1 (심층 점검·보안 강화·상태 동기화·오류 일괄 수정)
+- **배포일**: 2026년 12월 4일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 보안 제어 스냅샷 · PowerShell 실행 안전성 · UI 상태 동기화 오류 수정
+- **빈 PC 가짜 위협 항목(`Threat #`) 표시 버그 해결**: `powerShellCommands.ts`의 `Get-MpThreatDetection` 결과가 `$null`일 때 PowerShell 5.1 `@($null)` 배열 래핑으로 인해 존재하지 않는 빈 위협 행 1건이 생성되던 문제를 `if ($detections)` 가드로 차단하고, React 목록 키(`threat.id` + 인덱스) 충돌을 방지했습니다.
+- **실시간 보호 상태 외부 동기화 및 기본값 복원 대기 시간 통일**: 상단 헤더 `디펜더 동기화`나 **디펜더 중지/시작** 모달에서 실시간 보호·동작 모니터링·IOAV 상태를 변경했을 때 **보안 제어** 탭 상태와 즉시 동기화되도록 개선했으며, `기본값 복원` 후 `RealTimeProtectionEnabled` 확인 폴링도 6초(24×250ms) 및 8회차 재시도로 통일했습니다.
+- **`ScanAvgCPULoadFactor = 0`(무제한) 및 정책 잠금 검증 보완**: Windows Defender의 `0`(CPU 무제한) 값이 JavaScript falsy 처리로 인해 `50%`로 덮어써지던 문제를 `normalizeCpuFactor()`로 해결하고, 그룹 정책 잠금 여부 검증(`setDefenderPreference`) 항목에 `ScanAvgCPULoadFactor`를 추가했습니다.
+- **다국어 잠금 항목 안내, 따옴표 자동 제거 및 웹 기본값 일치**: `기본값 복원` 시 부분 잠금된 항목 목록(`unappliedItems`)이 영문 모드에서도 한국어로 고정 표시되던 문제를 해결해 KO/EN 언어에 맞춰 출력하며, 보호 폴더·허용 앱·사용자 지정 검사 경로 입력 시 탐색기 `"경로로 복사"` 따옴표를 자동 제거하고 브라우저 미리보기 초기값(`EnableNetworkProtection: Disabled`, `DisableRemovableDriveScanning: $true`, `DisableEmailScanning: $true`)을 실제 Windows 기본값과 일치시켰습니다.
+
+### 2. Electron / Tauri IPC 검증 · 바이너리 경로 보안 및 종속성 취약점 제거
+- **Electron IPC 페이로드 검증 & Tauri 절대 경로 우선순위 강화**: `main.js` `execute-system-action`에서 PowerShell 실행 전 액션별 허용 키·열거형·IP/CIDR·경로 파라미터를 검증하고, `src-tauri/src/lib.rs`의 PowerShell·`cmd.exe` 실행 및 `powerShellCommands.ts` 전체 검사(`Start-Process`)가 `"$PSHOME\powershell.exe"` 및 `C:\Windows\System32` 절대 경로를 우선 참조하도록 수정했습니다.
+- **파일명·외부 URL 검증 강화 및 DOM 쿼리 스코프 격리**: Electron `save-file` 및 Tauri `save_file`에서 `.`/`..` 및 Windows 예약 문자를 차단하고, 외부 URL 검증(`main.js`, `lib.rs`, `updaterService.ts`)에서 사용자 인증정보(`@`), 비표준 포트, 제어/공백 문자를 차단했습니다. `winpeDialog.ts` 탐색기 이벤트 바인딩도 다이얼로그 루트 컨테이너 범위로 스코프를 한정했습니다.
+- **미사용 런타임 패키지 정리**: 코드베이스에서 사용되지 않는 `@google/genai`, `qrcode.react`를 `package.json`에서 제거해 프로덕션 종속성 트리 내 보안 권고 9건(`npm audit --omit=dev`)을 모두 해소했습니다.
+
+---
+
+# 🛠 AhBi Defender Guard v1.5.0 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.5.0 (보안 제어 탭 — Windows 기본 환경 값 일괄 복원 기능 추가)
+- **배포일**: 2026년 12월 4일
+- **구분**: 마이너(MINOR)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 보안 제어 탭 — Windows 기본 환경 값 복원(`기본값 복원`) 기능 신설
+- **상단 워크스페이스 `기본값 복원` 버튼 및 안전 확인 모달 추가**: `보안 제어`(`DefenderControlWorkspace.tsx`) 상단에 **기본값 복원**(`Reset Defaults`) 버튼을 추가하고, 복원 전후 범위와 사용자 데이터 보존 내역을 명확히 확인하는 모달(`ConfirmModal`)을 제공합니다.
+- **표준 Windows 10/11 Defender 기본값 일괄 복원**: 실시간 보호·동작 모니터링·IOAV 검사 켜짐, 클라우드 전송 보호(`MAPSReporting = Advanced`), 안전한 샘플 자동 전송(`SendSafeSamples`), 첫 발견 시 차단 켜짐, 클라우드 차단 수준(`Default`), 알림 억제 정책 해제(`Notification_Suppress` 제거), 제어된 폴더 액세스(`Disabled`), PUA 차단(`Enabled`), 네트워크 보호(`Disabled`), 검사 CPU 제한(`50%`), 압축·스크립트 검사 켜짐 및 이동식 드라이브·네트워크 드라이브·이메일 기본 검사 옵션을 Windows 초기 상태로 되돌립니다.
+- **사용자 예외 및 사용자 지정 목록 안전 보존**: 기본값 복원 실행 시 기존에 등록한 **예외 항목(경로·확장자·프로세스)**, **보호된 폴더**, **허용된 앱**, **IP 예외 목록**, **위협 기록**은 삭제하거나 변경하지 않고 그대로 유지합니다.
+- **변조 방지(Tamper Protection) 격리 처리 및 부분 적용 진단**: `powerShellCommands.ts`의 `defender-reset-security-defaults`가 각 설정 항목을 개별 `try/catch` 블록으로 적용해 변조 방지가 켜져 있거나 그룹 정책이 걸린 항목이 있더라도 나머지 설정은 중단 없이 복원하며, `systemApi.resetDefenderSecurityDefaults()`가 실제 스냅샷을 대조해 미적용된 잠금 항목을 경고 배너와 `Windows 보안 설정` 바로가기로 안내합니다.
+
+---
+
 # 🛠 AhBi Defender Guard v1.4.0 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요

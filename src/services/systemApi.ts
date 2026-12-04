@@ -125,13 +125,13 @@ function getWebDefenderSecurityConfig(): DefenderSecurityConfig {
           protectedFolders: Array.isArray(p.protectedFolders) ? p.protectedFolders : ['C:\\Users\\Developer\\Documents'],
           allowedApps: Array.isArray(p.allowedApps) ? p.allowedApps : [],
           puaProtection: normalizeGuardState(p.puaProtection ?? 'Enabled'),
-          networkProtection: normalizeGuardState(p.networkProtection ?? 'Enabled'),
-          scanAvgCpuLoadFactor: typeof p.scanAvgCpuLoadFactor === 'number' ? p.scanAvgCpuLoadFactor : 50,
+          networkProtection: normalizeGuardState(p.networkProtection ?? 'Disabled'),
+          scanAvgCpuLoadFactor: normalizeCpuFactor(p.scanAvgCpuLoadFactor),
           disableArchiveScanning: Boolean(p.disableArchiveScanning),
           disableScriptScanning: Boolean(p.disableScriptScanning),
-          disableRemovableDriveScanning: Boolean(p.disableRemovableDriveScanning),
+          disableRemovableDriveScanning: Boolean(p.disableRemovableDriveScanning ?? true),
           disableScanningMappedNetworkDrives: Boolean(p.disableScanningMappedNetworkDrives ?? true),
-          disableEmailScanning: Boolean(p.disableEmailScanning),
+          disableEmailScanning: Boolean(p.disableEmailScanning ?? true),
           exclusionIpAddresses: Array.isArray(p.exclusionIpAddresses) ? p.exclusionIpAddresses : [],
           signatureLastUpdated: String(p.signatureLastUpdated || nowStr),
           quickScanEndTime: String(p.quickScanEndTime || nowStr),
@@ -157,19 +157,28 @@ function getWebDefenderSecurityConfig(): DefenderSecurityConfig {
     protectedFolders: ['C:\\Users\\Developer\\Documents'],
     allowedApps: [],
     puaProtection: 'Enabled',
-    networkProtection: 'Enabled',
+    networkProtection: 'Disabled',
     scanAvgCpuLoadFactor: 50,
     disableArchiveScanning: false,
     disableScriptScanning: false,
-    disableRemovableDriveScanning: false,
+    disableRemovableDriveScanning: true,
     disableScanningMappedNetworkDrives: true,
-    disableEmailScanning: false,
+    disableEmailScanning: true,
     exclusionIpAddresses: [],
     signatureLastUpdated: nowStr,
     quickScanEndTime: nowStr,
     fullScanEndTime: '',
     recentThreats: []
   };
+}
+
+function normalizeCpuFactor(val: unknown): number {
+  if (val === undefined || val === null || val === '') return 50;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 50;
+  const rounded = Math.round(num);
+  if (rounded === 0) return 0;
+  return Math.min(100, Math.max(5, rounded));
 }
 
 function saveWebDefenderSecurityConfig(cfg: DefenderSecurityConfig): void {
@@ -405,7 +414,7 @@ export const systemApi = {
         } else if (key === 'EnableNetworkProtection') {
           cfg.networkProtection = normalizeGuardState(val);
         } else if (key === 'ScanAvgCPULoadFactor') {
-          cfg.scanAvgCpuLoadFactor = Math.min(100, Math.max(5, Math.round(Number(val) || 50)));
+          cfg.scanAvgCpuLoadFactor = normalizeCpuFactor(val);
         } else {
           return { success: false, error: `Unsupported preference key: ${key}` };
         }
@@ -427,7 +436,7 @@ export const systemApi = {
         const cfg = getWebDefenderSecurityConfig();
         const listType = String(payload?.listType || '');
         const op = payload?.operation === 'remove' ? 'remove' : 'add';
-        const val = String(payload?.value || '').trim();
+        const val = String(payload?.value || '').trim().replace(/^["']+|["']+$/g, '').trim();
         if (!val) return { success: false, error: 'Empty value.' };
 
         if (listType === 'exclusionIp' && !isValidIpOrCidr(val)) {
@@ -475,6 +484,39 @@ export const systemApi = {
         cfg.recentThreats = [];
         saveWebDefenderSecurityConfig(cfg);
         return { success: true, output: JSON.stringify(cfg) };
+      }
+
+      if (action === 'defender-reset-security-defaults') {
+        const prev = getWebDefenderSecurityConfig();
+        const resetCfg: DefenderSecurityConfig = {
+          ...prev,
+          status: {
+            ...prev.status,
+            realTimeProtectionEnabled: true,
+            disableRealtimeMonitoringPref: false,
+            behaviorMonitorEnabled: true,
+            ioavProtectionEnabled: true,
+            lastSynced: new Date().toLocaleTimeString([], { hour12: false })
+          },
+          disableBehaviorMonitoringPref: false,
+          disableIOAVProtectionPref: false,
+          mapsReporting: 'Advanced',
+          submitSamplesConsent: 'SendSafeSamples',
+          disableBlockAtFirstSeen: false,
+          cloudBlockLevel: 'Default',
+          notificationsSuppressed: false,
+          controlledFolderAccess: 'Disabled',
+          puaProtection: 'Enabled',
+          networkProtection: 'Disabled',
+          scanAvgCpuLoadFactor: 50,
+          disableArchiveScanning: false,
+          disableScriptScanning: false,
+          disableRemovableDriveScanning: true,
+          disableScanningMappedNetworkDrives: true,
+          disableEmailScanning: true
+        };
+        saveWebDefenderSecurityConfig(resetCfg);
+        return { success: true, output: JSON.stringify(resetCfg) };
       }
 
       if (action === 'system-get-processes') {
@@ -870,7 +912,7 @@ export const systemApi = {
       allowedApps: toStrArr(raw.allowedApps),
       puaProtection: normalizeGuardState(raw.puaProtection),
       networkProtection: normalizeGuardState(raw.networkProtection),
-      scanAvgCpuLoadFactor: Math.min(100, Math.max(5, Math.round(Number(raw.scanAvgCpuLoadFactor) || 50))),
+      scanAvgCpuLoadFactor: normalizeCpuFactor(raw.scanAvgCpuLoadFactor),
       disableArchiveScanning: Boolean(raw.disableArchiveScanning),
       disableScriptScanning: Boolean(raw.disableScriptScanning),
       disableRemovableDriveScanning: Boolean(raw.disableRemovableDriveScanning),
@@ -959,6 +1001,8 @@ export const systemApi = {
         mismatched = config.puaProtection !== value;
       } else if (key === 'EnableNetworkProtection') {
         mismatched = config.networkProtection !== value;
+      } else if (key === 'ScanAvgCPULoadFactor') {
+        mismatched = config.scanAvgCpuLoadFactor !== normalizeCpuFactor(value);
       }
 
       if (mismatched) {
@@ -1054,6 +1098,57 @@ export const systemApi = {
     const parsed = systemApi.extractJsonFromOutput<any>(res.output);
     const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
     return { success: true, config };
+  },
+
+  resetDefenderSecurityDefaults: async (): Promise<{
+    success: boolean;
+    config?: DefenderSecurityConfig;
+    partialBlocked?: boolean;
+    partialBlockedByTamper?: boolean;
+    unappliedItems?: { ko: string; en: string }[];
+    error?: string;
+  }> => {
+    const res = await systemApi.executeSystemAction('defender-reset-security-defaults');
+    if (!res.success) {
+      const latest = await systemApi.getDefenderSecurityConfig().catch(() => null);
+      return {
+        success: false,
+        config: latest?.config,
+        error: res.error || res.output?.replace(/^::ERROR::/, '') || 'Failed to reset Defender defaults.'
+      };
+    }
+
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || (await systemApi.getDefenderSecurityConfig()).config;
+    const unappliedItems: { ko: string; en: string }[] = [];
+
+    if (config) {
+      if (!config.status.realTimeProtectionEnabled) unappliedItems.push({ ko: '실시간 보호', en: 'Real-Time Protection' });
+      if (config.status.behaviorMonitorEnabled === false) unappliedItems.push({ ko: '동작 모니터링', en: 'Behavior Monitoring' });
+      if (config.status.ioavProtectionEnabled === false) unappliedItems.push({ ko: 'IOAV 검사', en: 'IOAV Inspection' });
+      if (config.mapsReporting !== 'Advanced') unappliedItems.push({ ko: '클라우드 전송 보호', en: 'Cloud Protection' });
+      if (config.submitSamplesConsent !== 'SendSafeSamples') unappliedItems.push({ ko: '자동 샘플 전송', en: 'Sample Submission' });
+      if (config.disableBlockAtFirstSeen) unappliedItems.push({ ko: '첫 발견 시 차단', en: 'Block at First Seen' });
+      if (config.cloudBlockLevel !== 'Default') unappliedItems.push({ ko: '클라우드 차단 강도', en: 'Cloud Block Level' });
+      if (config.notificationsSuppressed) unappliedItems.push({ ko: '알림 억제 정책', en: 'Notification Suppression' });
+      if (config.controlledFolderAccess !== 'Disabled') unappliedItems.push({ ko: '제어된 폴더 액세스', en: 'Controlled Folder Access' });
+      if (config.puaProtection !== 'Enabled') unappliedItems.push({ ko: 'PUA 차단', en: 'PUA Protection' });
+      if (config.networkProtection !== 'Disabled') unappliedItems.push({ ko: '네트워크 보호', en: 'Network Protection' });
+      if (config.scanAvgCpuLoadFactor !== 50) unappliedItems.push({ ko: '검사 CPU 제한', en: 'Scan CPU Limit' });
+      if (config.disableArchiveScanning) unappliedItems.push({ ko: '압축 파일 검사', en: 'Archive Scanning' });
+      if (config.disableScriptScanning) unappliedItems.push({ ko: '스크립트 검사', en: 'Script Scanning' });
+      if (!config.disableRemovableDriveScanning) unappliedItems.push({ ko: '이동식 드라이브 검사', en: 'Removable Drive Scanning' });
+      if (!config.disableScanningMappedNetworkDrives) unappliedItems.push({ ko: '네트워크 드라이브 검사', en: 'Network Drive Scanning' });
+      if (!config.disableEmailScanning) unappliedItems.push({ ko: '이메일 검사', en: 'Email Scanning' });
+    }
+
+    return {
+      success: true,
+      config,
+      partialBlocked: unappliedItems.length > 0,
+      partialBlockedByTamper: Boolean(config?.status.tamperProtected) && unappliedItems.length > 0,
+      unappliedItems
+    };
   },
 
   getRuntimeAppVersion: async (): Promise<string | null> => {

@@ -17,15 +17,17 @@ struct CommandResult {
 
 fn is_allowed_external_url(raw_url: &str) -> bool {
     let trimmed = raw_url.trim();
-    if !trimmed.starts_with("https://") {
+    if !trimmed.starts_with("https://")
+        || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
         return false;
     }
     let after_scheme = &trimmed["https://".len()..];
-    let host_part = after_scheme
-        .split(&['/', '?', '#'][..])
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
+    let authority = after_scheme.split(&['/', '?', '#'][..]).next().unwrap_or("");
+    if authority.contains('@') {
+        return false;
+    }
+    let host_part = authority.to_ascii_lowercase();
 
     matches!(
         host_part.as_str(),
@@ -37,6 +39,13 @@ fn is_allowed_external_url(raw_url: &str) -> bool {
             | "www.cisnet.co.kr"
     )
 }
+
+const POWERSHELL_PATHS: [&str; 4] = [
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "X:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "powershell.exe",
+];
 
 #[command]
 async fn run_powershell(script: String) -> CommandResult {
@@ -56,15 +65,8 @@ async fn run_powershell(script: String) -> CommandResult {
     }
     let encoded_command = general_purpose::STANDARD.encode(&utf16_bytes);
 
-    let ps_paths = [
-        "powershell.exe",
-        "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-        "C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe",
-        "X:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-    ];
-
     let mut output = None;
-    for path in ps_paths.iter() {
+    for path in POWERSHELL_PATHS.iter() {
         let mut cmd = Command::new(path);
         #[cfg(windows)]
         cmd.creation_flags(CREATE_NO_WINDOW);
@@ -154,8 +156,24 @@ async fn save_file(filename: String, content: String, folder: Option<String>) ->
     use std::path::PathBuf;
 
     let safe_name = match Path::new(&filename).file_name().and_then(|n| n.to_str()) {
-        Some(n) if !n.trim().is_empty() => n.trim().to_string(),
-        _ => {
+        Some(n) => {
+            let t = n.trim();
+            if t.is_empty()
+                || t == "."
+                || t == ".."
+                || t.chars().any(|c| {
+                    c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
+                })
+            {
+                return CommandResult {
+                    success: false,
+                    output: None,
+                    error: Some("Invalid filename.".to_string()),
+                };
+            }
+            t.to_string()
+        }
+        None => {
             return CommandResult {
                 success: false,
                 output: None,
@@ -218,12 +236,14 @@ async fn save_file(filename: String, content: String, folder: Option<String>) ->
 async fn check_is_admin() -> bool {
     #[cfg(windows)]
     {
-        if let Ok(output) = Command::new("cmd.exe")
-            .creation_flags(CREATE_NO_WINDOW)
-            .args(["/c", "net session"])
-            .output()
-        {
-            return output.status.success();
+        for cmd_path in ["C:\\Windows\\System32\\cmd.exe", "cmd.exe"] {
+            if let Ok(output) = Command::new(cmd_path)
+                .creation_flags(CREATE_NO_WINDOW)
+                .args(["/c", "net session"])
+                .output()
+            {
+                return output.status.success();
+            }
         }
     }
     true
@@ -236,18 +256,24 @@ async fn restart_as_admin() -> CommandResult {
         if let Ok(exe_path) = std::env::current_exe() {
             let exe_str = exe_path.to_string_lossy().to_string();
             let ps_script = format!("Start-Process -FilePath '{}' -Verb RunAs", exe_str.replace('\'', "''"));
-            let _ = Command::new("powershell.exe")
-                .creation_flags(CREATE_NO_WINDOW)
-                .args([
-                    "-NoProfile",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-WindowStyle",
-                    "Hidden",
-                    "-Command",
-                    &ps_script,
-                ])
-                .spawn();
+            for ps_path in POWERSHELL_PATHS.iter() {
+                if Command::new(ps_path)
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .args([
+                        "-NoProfile",
+                        "-ExecutionPolicy",
+                        "Bypass",
+                        "-WindowStyle",
+                        "Hidden",
+                        "-Command",
+                        &ps_script,
+                    ])
+                    .spawn()
+                    .is_ok()
+                {
+                    break;
+                }
+            }
             std::process::exit(0);
         }
     }
@@ -275,30 +301,37 @@ async fn open_external(url: String) -> CommandResult {
 
     #[cfg(windows)]
     {
-        let escaped = url.replace('\'', "''");
-        let res = Command::new("powershell.exe")
-            .creation_flags(CREATE_NO_WINDOW)
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-WindowStyle",
-                "Hidden",
-                "-Command",
-                &format!("Start-Process -FilePath '{}'", escaped),
-            ])
-            .spawn();
-
-        return match res {
-            Ok(_) => CommandResult {
-                success: true,
-                output: Some(url),
-                error: None,
-            },
-            Err(e) => CommandResult {
-                success: false,
-                output: None,
-                error: Some(e.to_string()),
-            },
+        let escaped = url.trim().replace('\'', "''");
+        let mut last_err = None;
+        for ps_path in POWERSHELL_PATHS.iter() {
+            match Command::new(ps_path)
+                .creation_flags(CREATE_NO_WINDOW)
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-Command",
+                    &format!("Start-Process -FilePath '{}'", escaped),
+                ])
+                .spawn()
+            {
+                Ok(_) => {
+                    return CommandResult {
+                        success: true,
+                        output: Some(url),
+                        error: None,
+                    };
+                }
+                Err(e) => {
+                    last_err = Some(e.to_string());
+                }
+            }
+        }
+        return CommandResult {
+            success: false,
+            output: None,
+            error: last_err.or_else(|| Some("PowerShell executable not found.".to_string())),
         };
     }
 

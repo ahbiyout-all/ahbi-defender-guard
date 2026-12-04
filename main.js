@@ -207,7 +207,7 @@ ipcMain.handle('show-save-dialog', async (_event, options) => {
 ipcMain.handle('save-file', async (_event, { filename, content, folder }) => {
   try {
     const safeName = path.basename(String(filename || '').trim());
-    if (!safeName) {
+    if (!safeName || safeName === '.' || safeName === '..' || /[<>:"/\\|?*\x00-\x1f]/.test(safeName)) {
       return { success: false, error: 'Invalid filename.' };
     }
     const baseDir = folder && path.isAbsolute(folder) ? folder : app.getPath('desktop');
@@ -274,7 +274,11 @@ ipcMain.handle('get-app-version', async () => app.getVersion());
 
 ipcMain.handle('open-external', async (_event, rawUrl) => {
   try {
-    const parsed = new URL(String(rawUrl || ''));
+    const cleaned = String(rawUrl || '').trim();
+    if (!cleaned || /[\s\x00-\x1f\x7f]/.test(cleaned)) {
+      return { success: false, error: 'Blocked external URL with invalid characters.' };
+    }
+    const parsed = new URL(cleaned);
     const allowedHosts = new Set([
       'github.com',
       'objects.githubusercontent.com',
@@ -283,7 +287,13 @@ ipcMain.handle('open-external', async (_event, rawUrl) => {
       'cisnet.co.kr',
       'www.cisnet.co.kr'
     ]);
-    if (parsed.protocol !== 'https:' || !allowedHosts.has(parsed.hostname.toLowerCase())) {
+    if (
+      parsed.protocol !== 'https:' ||
+      Boolean(parsed.username) ||
+      Boolean(parsed.password) ||
+      parsed.port !== '' ||
+      !allowedHosts.has(parsed.hostname.toLowerCase())
+    ) {
       return { success: false, error: 'Blocked external URL host or protocol.' };
     }
     await shell.openExternal(parsed.toString());
@@ -292,6 +302,81 @@ ipcMain.handle('open-external', async (_event, rawUrl) => {
     return { success: false, error: err?.message || String(err) };
   }
 });
+
+function validateActionPayload(action, payload) {
+  const exclusionTypes = new Set(['path', 'extension', 'process']);
+  const securityTargets = new Set(['threatsettings', 'threat', 'ransomwareprotection', 'protectionhistory']);
+  const boolPrefKeys = new Set([
+    'DisableRealtimeMonitoring',
+    'DisableBehaviorMonitoring',
+    'DisableIOAVProtection',
+    'DisableBlockAtFirstSeen',
+    'DisableArchiveScanning',
+    'DisableScriptScanning',
+    'DisableRemovableDriveScanning',
+    'DisableScanningMappedNetworkDrivesForFullScan',
+    'DisableEmailScanning'
+  ]);
+  const enumPrefMap = {
+    MAPSReporting: new Set(['Disabled', 'Basic', 'Advanced']),
+    SubmitSamplesConsent: new Set(['AlwaysPrompt', 'SendSafeSamples', 'NeverSend', 'SendAllSamples']),
+    CloudBlockLevel: new Set(['Default', 'High', 'HighPlus', 'ZeroTolerance']),
+    EnableControlledFolderAccess: new Set(['Disabled', 'Enabled', 'AuditMode']),
+    PUAProtection: new Set(['Disabled', 'Enabled', 'AuditMode']),
+    EnableNetworkProtection: new Set(['Disabled', 'Enabled', 'AuditMode'])
+  };
+
+  switch (action) {
+    case 'defender-add-exclusion':
+    case 'defender-remove-exclusion':
+      return exclusionTypes.has(payload?.type) && String(payload?.value || '').trim().length > 0;
+    case 'defender-bulk-add':
+    case 'defender-bulk-remove': {
+      const paths = Array.isArray(payload?.paths) ? payload.paths : [];
+      const exts = Array.isArray(payload?.extensions) ? payload.extensions : [];
+      const procs = Array.isArray(payload?.processes) ? payload.processes : [];
+      const all = [...paths, ...exts, ...procs];
+      return all.length > 0 && all.every((item) => typeof item === 'string' && item.trim().length > 0);
+    }
+    case 'defender-open-security':
+      return !payload?.target || securityTargets.has(String(payload.target));
+    case 'defender-set-preference': {
+      const key = String(payload?.key || '');
+      const val = payload?.value;
+      if (boolPrefKeys.has(key)) return typeof val === 'boolean';
+      if (key in enumPrefMap) return typeof val === 'string' && enumPrefMap[key].has(val);
+      if (key === 'ScanAvgCPULoadFactor') {
+        const n = Number(val);
+        return Number.isFinite(n) && (Math.round(n) === 0 || (n >= 5 && n <= 100));
+      }
+      return false;
+    }
+    case 'defender-manage-cfa-list': {
+      const listType = String(payload?.listType || '');
+      const op = String(payload?.operation || '');
+      const val = String(payload?.value || '').trim().replace(/^["']+|["']+$/g, '').trim();
+      if (!['protectedFolder', 'allowedApp', 'exclusionIp'].includes(listType)) return false;
+      if (!['add', 'remove'].includes(op)) return false;
+      if (!val) return false;
+      if (listType === 'exclusionIp') {
+        const ipv4Cidr = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)(\/([0-9]|[12]\d|3[0-2]))?$/;
+        const ipv6Cidr = /^[0-9a-fA-F:]+(\/(12[0-8]|1[01]\d|[1-9]?\d))?$/;
+        return ipv4Cidr.test(val) || (val.includes(':') && ipv6Cidr.test(val) && val.split(':').length >= 3);
+      }
+      return true;
+    }
+    case 'defender-run-scan': {
+      const scanType = String(payload?.scanType || 'QuickScan');
+      if (!['QuickScan', 'FullScan', 'CustomScan', 'OfflineScan'].includes(scanType)) return false;
+      if (scanType === 'CustomScan') {
+        return String(payload?.scanPath || '').trim().replace(/^["']+|["']+$/g, '').trim().length > 0;
+      }
+      return true;
+    }
+    default:
+      return true;
+  }
+}
 
 ipcMain.handle('execute-system-action', async (_event, { action, payload }) => {
   const allowedActions = new Set([
@@ -312,11 +397,16 @@ ipcMain.handle('execute-system-action', async (_event, { action, payload }) => {
     'defender-run-scan',
     'defender-update-signatures',
     'defender-clear-threat-history',
+    'defender-reset-security-defaults',
     'system-get-processes'
   ]);
 
   if (!allowedActions.has(action)) {
     return { success: false, error: `Unsupported action: ${action}` };
+  }
+
+  if (!validateActionPayload(action, payload)) {
+    return { success: false, error: `Invalid payload for action: ${action}` };
   }
 
   let command = '';

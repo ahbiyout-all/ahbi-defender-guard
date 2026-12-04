@@ -30,19 +30,22 @@ const DEFENDER_SECURITY_SNAPSHOT_SCRIPT = `
       }
     }
     $detections = Get-MpThreatDetection -ErrorAction SilentlyContinue | Sort-Object InitialDetectionTime -Descending | Select-Object -First 15
-    foreach ($d in @($detections)) {
-      $tInfo = $catalog[[string]$d.ThreatID]
-      $tName = if ($tInfo -and $tInfo.ThreatName) { [string]$tInfo.ThreatName } else { "Threat #$($d.ThreatID)" }
-      $tSev = if ($tInfo -and $tInfo.SeverityID -ne $null) { [string]$tInfo.SeverityID } else { '' }
-      $tRes = if ($d.Resources) { @($d.Resources | ForEach-Object { [string]$_ }) | Select-Object -First 3 } else { @() }
-      $tTime = if ($d.InitialDetectionTime) { ([datetime]$d.InitialDetectionTime).ToString('yyyy-MM-dd HH:mm') } else { '' }
-      $threats += @{
-        id = [string]$d.DetectionID
-        name = $tName
-        severity = $tSev
-        time = $tTime
-        resources = $tRes
-        actionSuccess = [bool]$d.ActionSuccess
+    if ($detections) {
+      foreach ($d in @($detections)) {
+        if (-not $d) { continue }
+        $tInfo = $catalog[[string]$d.ThreatID]
+        $tName = if ($tInfo -and $tInfo.ThreatName) { [string]$tInfo.ThreatName } else { "Threat #$($d.ThreatID)" }
+        $tSev = if ($tInfo -and $tInfo.SeverityID -ne $null) { [string]$tInfo.SeverityID } else { '' }
+        $tRes = if ($d.Resources) { @($d.Resources | ForEach-Object { [string]$_ }) | Select-Object -First 3 } else { @() }
+        $tTime = if ($d.InitialDetectionTime) { ([datetime]$d.InitialDetectionTime).ToString('yyyy-MM-dd HH:mm') } else { '' }
+        $threats += @{
+          id = [string]$d.DetectionID
+          name = $tName
+          severity = $tSev
+          time = $tTime
+          resources = $tRes
+          actionSuccess = [bool]$d.ActionSuccess
+        }
       }
     }
   } catch {}
@@ -375,7 +378,12 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
       }
 
       if (key === 'ScanAvgCPULoadFactor') {
-        const pct = Math.min(100, Math.max(5, Math.round(Number(val) || 50)));
+        const rawNum = Number(val);
+        const pct = !Number.isFinite(rawNum)
+          ? 50
+          : Math.round(rawNum) === 0
+            ? 0
+            : Math.min(100, Math.max(5, Math.round(rawNum)));
         return wrapTryCatch(`
           Set-MpPreference -ScanAvgCPULoadFactor ${pct} -ErrorAction Stop
           Start-Sleep -Milliseconds 250
@@ -402,7 +410,7 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
     case 'defender-manage-cfa-list': {
       const listType = String(payload?.listType || '');
       const operation = payload?.operation === 'remove' ? 'Remove-MpPreference' : 'Add-MpPreference';
-      const rawValue = String(payload?.value || '').trim();
+      const rawValue = String(payload?.value || '').trim().replace(/^["']+|["']+$/g, '').trim();
       if (!rawValue) return '';
 
       if (listType === 'exclusionIp') {
@@ -447,12 +455,13 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
       }
       if (scanType === 'FullScan') {
         return wrapTryCatch(`
-          Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command "Start-MpScan -ScanType FullScan"' -WindowStyle Minimized -ErrorAction Stop
+          Start-Process "$PSHOME\\powershell.exe" -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command "Start-MpScan -ScanType FullScan"' -WindowStyle Minimized -ErrorAction Stop
           ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
         `);
       }
       if (scanType === 'CustomScan') {
-        const safePath = sanitizeForPowerShell(String(payload?.scanPath || '').trim());
+        const cleanedPath = String(payload?.scanPath || '').trim().replace(/^["']+|["']+$/g, '').trim();
+        const safePath = sanitizeForPowerShell(cleanedPath);
         if (!safePath) return '';
         return wrapTryCatch(`
           Start-MpScan -ScanType CustomScan -ScanPath "${safePath}" -ErrorAction Stop
@@ -479,6 +488,41 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
       return wrapTryCatch(`
         Remove-MpThreat -ErrorAction Stop
         Start-Sleep -Milliseconds 250
+        ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+      `);
+
+    case 'defender-reset-security-defaults':
+      return wrapTryCatch(`
+        try { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -DisableBehaviorMonitoring $false -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -DisableIOAVProtection $false -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -MAPSReporting Advanced -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -SubmitSamplesConsent SendSafeSamples -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -DisableBlockAtFirstSeen $false -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -CloudBlockLevel Default -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -EnableControlledFolderAccess Disabled -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -PUAProtection Enabled -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -EnableNetworkProtection Disabled -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -ScanAvgCPULoadFactor 50 -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -DisableArchiveScanning $false -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -DisableScriptScanning $false -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -DisableRemovableDriveScanning $true -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -DisableScanningMappedNetworkDrivesForFullScan $true -ErrorAction SilentlyContinue } catch {}
+        try { Set-MpPreference -DisableEmailScanning $true -ErrorAction SilentlyContinue } catch {}
+        try {
+          $regPath = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\UX Configuration'
+          if (Test-Path $regPath) {
+            Remove-ItemProperty -Path $regPath -Name 'Notification_Suppress' -ErrorAction SilentlyContinue
+          }
+        } catch {}
+        for ($i = 0; $i -lt 24; $i++) {
+          Start-Sleep -Milliseconds 250
+          $chk = Get-MpComputerStatus -ErrorAction SilentlyContinue
+          if ($chk -and [bool]$chk.RealTimeProtectionEnabled) { break }
+          if ($i -eq 8) {
+            try { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue } catch {}
+          }
+        }
         ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
       `);
 

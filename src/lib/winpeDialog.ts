@@ -222,26 +222,27 @@ export const WinpeDialog = {
           </div>
         `;
 
-        document.getElementById('explorer-close')!.onclick = closeWithCancel;
-        document.getElementById('explorer-cancel')!.onclick = closeWithCancel;
-        document.getElementById('explorer-submit')!.onclick = submitSelection;
+        root.querySelector<HTMLButtonElement>('#explorer-close')!.onclick = closeWithCancel;
+        root.querySelector<HTMLButtonElement>('#explorer-cancel')!.onclick = closeWithCancel;
+        root.querySelector<HTMLButtonElement>('#explorer-submit')!.onclick = submitSelection;
 
-        document.getElementById('explorer-go')!.onclick = () => {
-          navigateTo((document.getElementById('explorer-address') as HTMLInputElement).value);
+        root.querySelector<HTMLButtonElement>('#explorer-go')!.onclick = () => {
+          navigateTo(root.querySelector<HTMLInputElement>('#explorer-address')!.value);
         };
 
-        document.getElementById('explorer-up')!.onclick = () => {
+        root.querySelector<HTMLButtonElement>('#explorer-up')!.onclick = () => {
           const idx = currentPath.lastIndexOf('\\');
           if (idx > 0) navigateTo(currentPath.slice(0, idx));
         };
 
-        document.getElementById('explorer-address')!.onkeydown = (e) => {
+        const addressInput = root.querySelector<HTMLInputElement>('#explorer-address')!;
+        addressInput.onkeydown = (e) => {
           if (e.key === 'Enter') {
-            navigateTo((document.getElementById('explorer-address') as HTMLInputElement).value);
+            navigateTo(addressInput.value);
           }
         };
 
-        const selectedInput = document.getElementById('explorer-selected') as HTMLInputElement;
+        const selectedInput = root.querySelector<HTMLInputElement>('#explorer-selected')!;
         if (!isDirectoryOnly) {
           selectedInput.oninput = () => {
             selectedItemName = selectedInput.value;

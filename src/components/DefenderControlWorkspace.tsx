@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Shield,
   ShieldAlert,
@@ -40,7 +41,7 @@ interface FeedbackState {
 }
 
 export const DefenderControlWorkspace: React.FC = () => {
-  const { lang, setDefenderStatus, addActivityLog } = useAppStore();
+  const { lang, defenderStatus, setDefenderStatus, addActivityLog } = useAppStore();
 
   const [subTab, setSubTab] = useState<SecuritySubTab>('core');
   const [config, setConfig] = useState<DefenderSecurityConfig | null>(null);
@@ -55,11 +56,14 @@ export const DefenderControlWorkspace: React.FC = () => {
   const [cpuSlider, setCpuSlider] = useState<number>(50);
 
   const [confirmOfflineScan, setConfirmOfflineScan] = useState(false);
+  const [confirmResetDefaults, setConfirmResetDefaults] = useState(false);
 
+  const lastSnapshotSyncRef = useRef<string>('');
   const isDesktop = systemApi.isDesktopRuntime();
 
   const applyConfigSnapshot = useCallback(
     (nextCfg: DefenderSecurityConfig) => {
+      lastSnapshotSyncRef.current = nextCfg.status.lastSynced || '';
       setConfig(nextCfg);
       setCpuSlider(nextCfg.scanAvgCpuLoadFactor);
       setDefenderStatus(nextCfg.status);
@@ -91,6 +95,37 @@ export const DefenderControlWorkspace: React.FC = () => {
   useEffect(() => {
     loadConfig(false);
   }, [loadConfig]);
+
+  useEffect(() => {
+    if (!defenderStatus || !config) return;
+    if (defenderStatus.lastSynced && defenderStatus.lastSynced === lastSnapshotSyncRef.current) {
+      return;
+    }
+    const statusChanged =
+      config.status.realTimeProtectionEnabled !== defenderStatus.realTimeProtectionEnabled ||
+      config.status.behaviorMonitorEnabled !== defenderStatus.behaviorMonitorEnabled ||
+      config.status.ioavProtectionEnabled !== defenderStatus.ioavProtectionEnabled ||
+      config.status.tamperProtected !== defenderStatus.tamperProtected;
+    if (statusChanged) {
+      lastSnapshotSyncRef.current = defenderStatus.lastSynced || '';
+      setConfig((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: defenderStatus,
+              disableBehaviorMonitoringPref:
+                defenderStatus.behaviorMonitorEnabled !== undefined
+                  ? !defenderStatus.behaviorMonitorEnabled
+                  : prev.disableBehaviorMonitoringPref,
+              disableIOAVProtectionPref:
+                defenderStatus.ioavProtectionEnabled !== undefined
+                  ? !defenderStatus.ioavProtectionEnabled
+                  : prev.disableIOAVProtectionPref
+            }
+          : prev
+      );
+    }
+  }, [defenderStatus, config]);
 
   const handleOpenSecurity = async (
     target: 'threatsettings' | 'threat' | 'ransomwareprotection' | 'protectionhistory' = 'threatsettings'
@@ -190,7 +225,7 @@ export const DefenderControlWorkspace: React.FC = () => {
     operation: 'add' | 'remove',
     rawValue: string
   ) => {
-    const val = rawValue.trim();
+    const val = rawValue.trim().replace(/^["']+|["']+$/g, '').trim();
     if (!val) return;
     if (listType === 'exclusionIp' && operation === 'add' && !isValidIpOrCidr(val)) {
       setFeedback({
@@ -275,7 +310,8 @@ export const DefenderControlWorkspace: React.FC = () => {
   };
 
   const handleRunScan = async (scanType: 'QuickScan' | 'FullScan' | 'CustomScan' | 'OfflineScan') => {
-    if (scanType === 'CustomScan' && !customScanPath.trim()) {
+    const cleanedScanPath = customScanPath.trim().replace(/^["']+|["']+$/g, '').trim();
+    if (scanType === 'CustomScan' && !cleanedScanPath) {
       setFeedback({
         type: 'error',
         message: lang === 'KO' ? '검사할 폴더 경로를 입력하세요.' : 'Enter a folder path to scan.'
@@ -286,7 +322,7 @@ export const DefenderControlWorkspace: React.FC = () => {
     setBusyKey(`scan:${scanType}`);
     setFeedback(null);
     try {
-      const res = await systemApi.runDefenderScan(scanType, customScanPath.trim());
+      const res = await systemApi.runDefenderScan(scanType, cleanedScanPath);
       if (res.config) applyConfigSnapshot(res.config);
 
       if (res.success) {
@@ -300,8 +336,8 @@ export const DefenderControlWorkspace: React.FC = () => {
             EN: 'Full scan started in the background. Monitor progress in Windows Security.'
           },
           CustomScan: {
-            KO: `사용자 지정 검사 완료: ${customScanPath.trim()}`,
-            EN: `Custom scan completed: ${customScanPath.trim()}`
+            KO: `사용자 지정 검사 완료: ${cleanedScanPath}`,
+            EN: `Custom scan completed: ${cleanedScanPath}`
           },
           OfflineScan: {
             KO: 'Microsoft Defender 오프라인 검사가 예약되었습니다. 시스템이 곧 다시 시작될 수 있습니다.',
@@ -368,6 +404,65 @@ export const DefenderControlWorkspace: React.FC = () => {
           type: 'error',
           message: res.error || (lang === 'KO' ? '위협 기록 정리에 실패했습니다.' : 'Failed to clear threat history.')
         });
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleResetDefaults = async () => {
+    setBusyKey('resetDefaults');
+    setFeedback(null);
+    try {
+      const res = await systemApi.resetDefenderSecurityDefaults();
+      if (res.config) applyConfigSnapshot(res.config);
+
+      if (res.success) {
+        if (res.partialBlocked && res.unappliedItems && res.unappliedItems.length > 0) {
+          const blockedList = res.unappliedItems.map((i) => (lang === 'KO' ? i.ko : i.en)).join(', ');
+          const msg =
+            lang === 'KO'
+              ? `나머지 보안 설정은 Windows 기본값으로 복원되었으나, ${
+                  res.partialBlockedByTamper
+                    ? '변조 방지(Tamper Protection) 또는 Windows 정책 잠금으로'
+                    : 'Windows 정책 또는 권한 제한으로'
+                } 일부 항목(${blockedList})은 유지되었습니다.`
+              : `Other security preferences were restored to Windows defaults, while locked settings (${blockedList}) were kept due to ${
+                  res.partialBlockedByTamper ? 'Tamper Protection or policy restrictions.' : 'policy or permission limits.'
+                }`;
+          setFeedback({
+            type: 'warning',
+            message: msg,
+            showSecurityTarget: 'threatsettings'
+          });
+          addActivityLog({
+            action: 'security_update',
+            summary:
+              lang === 'KO'
+                ? `Defender 보안 기본값 부분 복원 (잠금 유지: ${blockedList})`
+                : `Partially restored Defender defaults (kept: ${blockedList})`,
+            status: 'success'
+          });
+        } else {
+          const msg =
+            lang === 'KO'
+              ? 'Windows Defender 보안 설정을 기본 환경 값으로 복원했습니다. (등록된 예외·폴더·허용 앱·IP 목록 유지)'
+              : 'Restored Windows Defender settings to default values (existing exclusions and custom lists preserved).';
+          setFeedback({ type: 'success', message: msg });
+          addActivityLog({ action: 'security_update', summary: msg, status: 'success' });
+        }
+      } else {
+        const errMsg =
+          res.error ||
+          (lang === 'KO'
+            ? 'Windows Defender 기본 환경 값 복원에 실패했습니다.'
+            : 'Failed to restore Windows Defender default settings.');
+        setFeedback({
+          type: 'error',
+          message: errMsg,
+          showSecurityTarget: 'threatsettings'
+        });
+        addActivityLog({ action: 'security_update', summary: errMsg, status: 'error' });
       }
     } finally {
       setBusyKey(null);
@@ -494,6 +589,24 @@ export const DefenderControlWorkspace: React.FC = () => {
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>{lang === 'KO' ? '상태 새로고침' : 'Refresh'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={loading || config === null || busyKey !== null}
+              onClick={() => setConfirmResetDefaults(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 disabled:opacity-50 text-xs font-medium text-amber-800 dark:text-amber-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className={`w-3.5 h-3.5 ${busyKey === 'resetDefaults' ? 'animate-spin' : ''}`} />
+              <span>
+                {busyKey === 'resetDefaults'
+                  ? lang === 'KO'
+                    ? '기본값 복원 중...'
+                    : 'Restoring...'
+                  : lang === 'KO'
+                    ? '기본값 복원'
+                    : 'Reset Defaults'}
+              </span>
             </button>
 
             {isDesktop && (
@@ -1399,9 +1512,9 @@ export const DefenderControlWorkspace: React.FC = () => {
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {config.recentThreats.map((threat) => (
+                    {config.recentThreats.map((threat, idx) => (
                       <div
-                        key={threat.id}
+                        key={`${threat.id || 'threat'}-${idx}`}
                         className="px-5 py-3 flex flex-wrap items-start justify-between gap-3 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/30"
                       >
                         <div className="space-y-1 min-w-0">
@@ -1469,15 +1582,15 @@ export const DefenderControlWorkspace: React.FC = () => {
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {lang === 'KO'
-                        ? '5%~100% 범위에서 검사 중 시스템 버벅임을 줄이도록 CPU 사용률 상한을 제한합니다. (기본 50%)'
-                        : 'Limits average CPU load during Defender scans between 5% and 100% (default 50%).'}
+                        ? '0%(제한 없음) 또는 5%~100% 범위에서 검사 중 CPU 사용률 상한을 설정합니다. (기본 50%)'
+                        : 'Limits average CPU load during Defender scans: 0% (unlimited) or 5%–100% (default 50%).'}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
                     <input
                       type="range"
-                      min={5}
+                      min={0}
                       max={100}
                       step={5}
                       value={cpuSlider}
@@ -1485,8 +1598,8 @@ export const DefenderControlWorkspace: React.FC = () => {
                       aria-label={lang === 'KO' ? '최대 CPU 점유율' : 'Max CPU Percentage'}
                       className="w-36 accent-emerald-600 cursor-pointer"
                     />
-                    <span className="w-12 text-right font-mono tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      {cpuSlider}%
+                    <span className="w-20 text-right font-mono tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                      {cpuSlider === 0 ? (lang === 'KO' ? '0%(무제한)' : '0%(Unlim)') : `${cpuSlider}%`}
                     </span>
                     <button
                       type="button"
@@ -1495,8 +1608,8 @@ export const DefenderControlWorkspace: React.FC = () => {
                         handleUpdatePreference(
                           'ScanAvgCPULoadFactor',
                           cpuSlider,
-                          `CPU 제한 (${cpuSlider}%)`,
-                          `CPU limit (${cpuSlider}%)`
+                          cpuSlider === 0 ? 'CPU 제한 (0% 무제한)' : `CPU 제한 (${cpuSlider}%)`,
+                          cpuSlider === 0 ? 'CPU limit (0% unlimited)' : `CPU limit (${cpuSlider}%)`
                         )
                       }
                       className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-40 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
@@ -1749,6 +1862,28 @@ export const DefenderControlWorkspace: React.FC = () => {
         onConfirm={() => {
           setConfirmOfflineScan(false);
           handleRunScan('OfflineScan');
+        }}
+      />
+
+      <ConfirmModal
+        open={confirmResetDefaults}
+        title={
+          lang === 'KO'
+            ? '보안 설정을 Windows 기본 환경 값으로 돌릴까요?'
+            : 'Restore Defender Security Defaults?'
+        }
+        description={
+          lang === 'KO'
+            ? '실시간·동작·IOAV 보호 켜짐, 클라우드 보호 고급·안전한 샘플 자동 전송·첫 발견 시 차단 켜짐, 알림 억제 해제, 제어된 폴더 액세스 끄기, PUA 차단 켜기, 네트워크 보호 끄기, 검사 CPU 제한 50% 등 Windows 기본 값으로 되돌립니다. 등록된 예외 항목과 보호 폴더·허용 앱·IP 예외 목록은 그대로 유지됩니다.'
+            : 'Restores Windows Defender defaults: Real-time/Behavior/IOAV On, Cloud Advanced, Send Safe Samples, Block at First Seen On, Notifications enabled, Controlled Folder Access Off, PUA Protection On, Network Protection Off, Scan CPU Limit 50%, and default engine scan flags. Your registered exclusions, protected folders, allowed apps, and IP exclusions remain intact.'
+        }
+        confirmLabel={lang === 'KO' ? '기본값으로 복원' : 'Restore Defaults'}
+        cancelLabel={lang === 'KO' ? '취소' : 'Cancel'}
+        destructive={false}
+        onCancel={() => setConfirmResetDefaults(false)}
+        onConfirm={() => {
+          setConfirmResetDefaults(false);
+          handleResetDefaults();
         }}
       />
     </div>

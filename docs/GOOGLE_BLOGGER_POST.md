@@ -7,7 +7,7 @@
 ## [작성 모드 (서식 있는 텍스트)]
 
 ### 1. 제목
-[Windows PC 유틸리티] AhBi Defender Guard v1.4.0 - 윈도우 디펜더 예외 통합 · 보안 제어 (실시간/클라우드/랜섬웨어/검사) (설치형/포터블)
+[Windows PC 유틸리티] AhBi Defender Guard v1.5.1 - 윈도우 디펜더 예외 통합 · 보안 제어 · 기본값 복원 (설치형/포터블)
 
 ### 2. 본문
 **AhBi Defender Guard**는 Windows 10 및 Windows 11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙과 **바이러스 및 위협 방지 보안 설정 전체**를 빠르고 정확하게 관리·백업할 수 있는 **Windows PC 전용** 데스크톱 유틸리티입니다.
@@ -22,9 +22,11 @@
 - **설치형(NSIS) 및 무설치 포터블(Portable) 동시 지원**: Electron(언팩 설치형 + 포터블)과 Tauri v2(초경량 설치형 + 포터블)를 선택해 사용할 수 있으며 `/S` 무인 설치 및 Windows 방화벽 규칙 자동 등록을 지원
 
 ### 3. 업데이트
-- **Defender 보안 제어 탭(`보안 제어`) 신설**: 상단 내비게이션에 전용 제어 탭을 추가하여 4개 하위 섹션(핵심 보호·클라우드 / 랜섬웨어·앱·네트워크 / 검사·업데이트·위협 / 세부 검사·CPU·IP 예외)을 깔끔하게 통합했습니다.
-- **클라우드·랜섬웨어·PUA·네트워크 & 알림 정책 제어**: `MAPSReporting`, 자동 샘플 전송, 첫 발견 차단, 클라우드 차단 강도, 보안 알림 억제(`Notification_Suppress`), 제어된 폴더 액세스(보호 폴더/허용 앱 탐색기 추가)와 PUA/네트워크 보호를 지원합니다.
-- **즉시 검사 · 정의 업데이트 · 성능 CPU 제한 & IP 예외**: 빠른/전체/지정/오프라인 검사 실행, 바이러스 정의 업데이트, 검사 CPU 점유율 상한(5~100%), 압축·스크립트·USB·이메일 검사 토글 및 `ExclusionIpAddress` 관리를 제공합니다.
+- **v1.5.1 심층 보안·안정성·동기화 개선**:
+  - 위협 탐지 기록이 없는 PC에서 빈 가짜 위협 항목(`Threat #`)이 1건 표시되던 PowerShell `$null` 배열 오류를 수정했습니다.
+  - 상단 헤더 동기화 및 중지/시작 제어 모달의 보호 상태 변경이 **보안 제어** 탭과 즉시 동기화되며, 기본값 복원 검증 폴링(6초) · `0%`(무제한) CPU 제한 · 정책 잠금 다국어 안내 · 탐색기 따옴표 자동 정제를 보완했습니다.
+  - Electron/Tauri IPC 페이로드 검증, System32 절대 경로 우선 실행, 파일명/URL 검증을 강화하고 미사용 런타임 종속성 패키지를 정리했습니다.
+- **보안 제어 탭 `기본값 복원` 기능 지원**: 상단 **기본값 복원** 버튼으로 실시간/동작/IOAV 보호, 클라우드(MAPS) 고급, 안전한 샘플 전송, 첫 발견 차단, 알림 억제 해제, 제어된 폴더 액세스 끄기, PUA 차단 켜기, 네트워크 보호 끄기, 검사 CPU 제한(50%) 등 Windows Defender 보안 설정을 기존 예외 목록을 보존한 채 일괄 초기화합니다.
 
 ### 4. 앱 그림
 > ※ 블로거 작성 화면에서 실행 화면 캡처 이미지를 아래 위치에 삽입해 주세요.  
@@ -34,14 +36,14 @@
 
 ### 5. 다운로드
 - **공식 GitHub 릴리스 다운로드**: https://github.com/AhBiYout-all/ahbi-defender-guard/releases/latest
-  - `AhBi-Defender-Guard-Setup-1.4.0.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Portable-1.4.0.exe` (Electron · 무설치 포터블 단일 실행 파일)
-  - `AhBi-Defender-Guard-Tauri-Setup-1.4.0.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Tauri-Portable-1.4.0.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
-- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.4.0.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
+  - `AhBi-Defender-Guard-Setup-1.5.1.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Portable-1.5.1.exe` (Electron · 무설치 포터블 단일 실행 파일)
+  - `AhBi-Defender-Guard-Tauri-Setup-1.5.1.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Tauri-Portable-1.5.1.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
+- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.5.1.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
 
 ### 6. 버전정보
-- **현재 버전**: v1.4.0 (SemVer 2.0.0 마이너 릴리스)
+- **현재 버전**: v1.5.1 (SemVer 2.0.0 패치 릴리스)
 - **배포일**: 2026년 12월 4일
 - **버전 관리 체계**: `MAJOR.MINOR.PATCH` 3단계 유의적 버전 관리
 
@@ -59,6 +61,12 @@
 - **공식 구글 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
 
 ### 9. 전체 업데이트
+- **v1.5.1**
+  - 깨끗한 PC에서 `Get-MpThreatDetection` 결과가 없을 때 빈 가짜 위협 항목(`Threat #`)이 표시되던 PowerShell `$null` 배열 오류 수정 및 위협 목록 키 충돌 해결
+  - 헤더/모달과 **보안 제어** 탭 간 실시간 보호 상태 동기화, 기본값 복원 6초 재시도 폴링 통일, `0%`(무제한) CPU 제한·정책 잠금 검증 및 다국어 안내 보완
+  - Electron/Tauri IPC 페이로드·파일명·외부 URL 검증 강화, System32 절대 경로 우선 실행 및 미사용 런타임 종속성 제거
+- **v1.5.0**
+  - **보안 제어 탭 `기본값 복원` 기능 추가**: 등록된 예외·보호 폴더·허용 앱·IP 예외 목록은 유지한 채 실시간/클라우드/PUA/네트워크/CPU 제한/검사 엔진 설정을 Windows 기본 환경 값으로 일괄 복원 (변조 방지 잠금 항목 격리 및 안내 포함)
 - **v1.4.0**
   - **Defender 보안 제어 탭(`보안 제어`)** 신설: 실시간·클라우드(MAPS)·자동 샘플 전송·첫 발견 차단·알림 억제 정책, 제어된 폴더 액세스(보호 폴더/허용 앱), PUA/네트워크 보호, 빠른/전체/지정/오프라인 검사, 정의 업데이트, 위협 기록, 검사 CPU 제한 및 IP 예외 통합 관리
 - **v1.3.1**
@@ -98,11 +106,11 @@
 
 ```html
 <!-- 1. 제목 (블로거 제목란에 입력) -->
-<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.4.0 - 윈도우 디펜더 예외 통합 · 보안 제어 (실시간/클라우드/랜섬웨어/검사) (설치형/포터블) -->
+<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.5.1 - 윈도우 디펜더 예외 통합 · 보안 제어 · 기본값 복원 (설치형/포터블) -->
 
 <div style="font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; line-height: 1.75; color: #1e293b; max-width: 820px; margin: 0 auto;">
   <h1 style="font-size: 24px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #059669; padding-bottom: 10px;">
-    [Windows PC 유틸리티] AhBi Defender Guard v1.4.0 - 윈도우 디펜더 예외 통합 · 보안 제어 (실시간/클라우드/랜섬웨어/검사) (설치형/포터블)
+    [Windows PC 유틸리티] AhBi Defender Guard v1.5.1 - 윈도우 디펜더 예외 통합 · 보안 제어 · 기본값 복원 (설치형/포터블)
   </h1>
 
   <!-- 2. 본문 -->
@@ -122,11 +130,11 @@
   </ul>
 
   <!-- 3. 업데이트 -->
-  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.4.0)</h2>
+  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.5.1)</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>Defender 보안 제어 탭 신설</strong>: <code>보안 제어</code> 탭에서 4개 하위 섹션(핵심 보호·클라우드 / 랜섬웨어·앱·네트워크 / 검사·업데이트·위협 / 세부 검사·CPU·IP 예외)으로 Windows Defender 보안 기능을 깔끔하게 통합했습니다.</li>
-    <li><strong>클라우드·랜섬웨어·PUA·네트워크 및 알림 정책 제어</strong>: <code>MAPSReporting</code>, 자동 샘플 전송, 첫 발견 차단, 알림 억제(<code>Notification_Suppress</code>), 제어된 폴더 액세스(보호 폴더/허용 앱), PUA 및 네트워크 보호를 지원합니다.</li>
-    <li><strong>즉시 검사 · 정의 업데이트 · 성능 CPU 제한 &amp; IP 예외</strong>: 빠른·전체·지정·오프라인 검사, 바이러스 정의 업데이트, 검사 CPU 점유율 제한(5~100%), 압축·스크립트·USB·이메일 검사 토글 및 IP 예외 관리를 추가했습니다.</li>
+    <li><strong>위협 탐지 및 보안 상태 동기화 오류 수정</strong>: 깨끗한 PC에서 <code>Get-MpThreatDetection</code> 결과가 없을 때 빈 가짜 위협 항목이 생성되던 PowerShell <code>$null</code> 배열 오류를 수정하고, 상단 동기화·중지/시작 모달과 <strong>보안 제어</strong> 탭 간 실시간 상태 동기화를 개선했습니다.</li>
+    <li><strong><code>ScanAvgCPULoadFactor 0%</code>·다국어 안내·따옴표 정제 보완</strong>: 검사 CPU 제한 <code>0%</code>(무제한) 처리 및 정책 잠금 검증을 보완하고, 기본값 복원 미적용 항목 다국어 안내와 탐색기 복사 경로 따옴표 자동 제거를 적용했습니다.</li>
+    <li><strong>IPC · 경로 보안 강화 및 종속성 정리</strong>: Electron/Tauri IPC 페이로드·파일명·외부 URL 검증과 <code>System32</code> 절대 경로 실행을 강화하고 미사용 런타임 패키지를 정리했습니다.</li>
   </ul>
 
   <!-- 4. 앱 그림 -->
@@ -146,18 +154,18 @@
       </a>
     </p>
     <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
-      <li><code>AhBi-Defender-Guard-Setup-1.4.0.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Portable-1.4.0.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.4.0.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.4.0.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
-      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.4.0.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
+      <li><code>AhBi-Defender-Guard-Setup-1.5.1.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Portable-1.5.1.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.5.1.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.5.1.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
+      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.5.1.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
     </ul>
   </div>
 
   <!-- 6. 버전정보 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🏷️ 버전 정보</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>최신 버전</strong>: v1.4.0 (SemVer 2.0.0 · MINOR)</li>
+    <li><strong>최신 버전</strong>: v1.5.1 (SemVer 2.0.0 · PATCH)</li>
     <li><strong>배포일</strong>: 2026년 12월 4일</li>
     <li><strong>버전 체계</strong>: MAJOR.MINOR.PATCH 3단계 유의적 버전 관리 적용</li>
   </ul>
@@ -184,6 +192,18 @@
   <!-- 9. 전체 업데이트 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">📝 전체 업데이트 내역 (기능 개선)</h2>
   <div style="border-left: 3px solid #cbd5e1; padding-left: 14px;">
+    <p style="margin: 8px 0 4px;"><strong>v1.5.1</strong></p>
+    <ul style="margin: 0 0 12px; padding-left: 18px;">
+      <li>깨끗한 PC에서 <code>Get-MpThreatDetection</code> 결과가 없을 때 빈 가짜 위협 항목이 생성되던 PowerShell <code>$null</code> 배열 오류 수정 및 위협 목록 키 중복 방지</li>
+      <li>헤더/모달과 <strong>보안 제어</strong> 탭 실시간 상태 동기화, 기본값 복원 6초 재시도 폴링, <code>0%</code>(무제한) CPU 제한·정책 잠금 검증 및 다국어 잠금 안내 보완</li>
+      <li>Electron/Tauri IPC 페이로드·파일명·외부 URL 검증 강화, <code>System32</code> 절대 경로 실행 및 미사용 런타임 종속성 정리</li>
+    </ul>
+
+    <p style="margin: 8px 0 4px;"><strong>v1.5.0</strong></p>
+    <ul style="margin: 0 0 12px; padding-left: 18px;">
+      <li><strong>보안 제어 탭 <code>기본값 복원</code> 기능 신설</strong>: 기존 예외·보호 폴더·허용 앱·IP 예외 목록은 유지한 채 실시간/클라우드/PUA/네트워크/CPU 제한/검사 엔진 설정을 Windows 기본 환경 값으로 일괄 복원 (변조 방지 잠금 격리 및 안내 지원)</li>
+    </ul>
+
     <p style="margin: 8px 0 4px;"><strong>v1.4.0</strong></p>
     <ul style="margin: 0 0 12px; padding-left: 18px;">
       <li><strong>Defender 보안 제어 탭</strong>(<code>보안 제어</code>) 신설: 실시간·클라우드(MAPS)·자동 샘플 전송·첫 발견 차단·알림 억제 정책, 제어된 폴더 액세스(보호 폴더/허용 앱), PUA/네트워크 보호, 빠른·전체·지정·오프라인 검사, 정의 업데이트, 위협 기록, CPU 제한 및 IP 예외 통합 관리</li>

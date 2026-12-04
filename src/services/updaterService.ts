@@ -8,7 +8,7 @@ export const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases/latest`;
 const GITHUB_API_LATEST_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 
 export const APP_VERSION: string =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.4.0';
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.5.1';
 
 export const DEVELOPER_INFO = {
   developer: 'AhBiYout',
@@ -34,8 +34,16 @@ const ALLOWED_EXTERNAL_HOSTS = new Set([
 
 export function isSafeExternalUrl(rawUrl: string): boolean {
   try {
-    const parsed = new URL(rawUrl);
-    return parsed.protocol === 'https:' && ALLOWED_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase());
+    const cleaned = String(rawUrl || '').trim();
+    if (!cleaned || /[\s\x00-\x1f\x7f]/.test(cleaned)) return false;
+    const parsed = new URL(cleaned);
+    return (
+      parsed.protocol === 'https:' &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.port === '' &&
+      ALLOWED_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase())
+    );
   } catch {
     return false;
   }
