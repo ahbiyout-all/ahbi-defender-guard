@@ -1,6 +1,6 @@
 # AhBi Defender Guard 시스템 명세서 (Application Specification)
 
-**버전**: v1.1.0  
+**버전**: v1.1.1  
 **저장소**: `AhBiYout-all/ahbi-defender-guard`  
 **개발자 / 소속**: AhBiYout · (주)청운정보시스템 ([https://www.cisnet.co.kr](https://www.cisnet.co.kr))
 

@@ -26,5 +26,18 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "include": [
+    "src",
+    "vite.config.ts",
+    "main.js",
+    "preload.js"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "release",
+    "src-tauri",
+    "build"
+  ]
 }

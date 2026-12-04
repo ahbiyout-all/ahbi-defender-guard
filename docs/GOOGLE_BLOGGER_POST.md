@@ -4,10 +4,10 @@
 
 ---
 
-### [작성 모드 (서식 있는 텍스트)]
+## [작성 모드 (서식 있는 텍스트)]
 
 ### 1. 제목
-[Windows PC 유틸리티] AhBi Defender Guard v1.1.0 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (설치형/포터블 지원)
+[Windows PC 유틸리티] AhBi Defender Guard v1.1.1 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (설치형/포터블 지원)
 
 ### 2. 본문
 **AhBi Defender Guard**는 Windows 10 및 Windows 11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙을 빠르고 정확하게 등록·관리·백업할 수 있는 **Windows PC 전용** 데스크톱 유틸리티입니다.
@@ -21,9 +21,9 @@
 - **설치형(NSIS) 및 무설치 포터블(Portable) 동시 지원**: Electron(언팩 설치형 + 포터블)과 Tauri v2(초경량 설치형 + 포터블)를 선택해 사용할 수 있으며 `/S` 무인 설치 및 Windows 방화벽 규칙 자동 등록을 지원
 
 ### 3. 업데이트
-- **Windows 포터블(Portable) 단일 실행 파일 배포 추가**: 설치 없이 USB나 작업 폴더에서 바로 관리자 권한으로 실행할 수 있는 Electron 포터블(`AhBi-Defender-Guard-Portable-1.1.0.exe`)과 Tauri 초경량 포터블(`AhBi-Defender-Guard-Tauri-Portable-1.1.0.exe`) 빌드를 추가했습니다.
-- **4종 릴리스 자산 자동 빌드 및 첨부**: GitHub Actions 릴리스 파이프라인이 Electron Setup/Portable 및 Tauri Setup/Portable 4종의 `.exe` 파일을 자동 빌드·검증하여 GitHub Release에 첨부합니다.
-- **자동 업데이터 설치 파일 매칭 정교화**: 릴리스에 Setup과 Portable 실행 파일이 함께 제공될 때 실행 환경(Electron/Tauri)에 맞는 설치 파일(`*Setup*.exe`)을 정확히 우선 선택하도록 개선했습니다.
+- **TypeScript CI 정적 검증 캐시 충돌(`TS1490`) 해결**: GitHub Actions에서 `src-tauri/target` 빌드 캐시 복원 시 생성 에셋(`.js`)이 검사 대상에 섞이던 문제를 `tsconfig.json` 제외 규칙으로 해결했습니다.
+- **Windows 포터블(Portable) 단일 실행 파일 배포 지원**: 설치 없이 USB나 작업 폴더에서 바로 관리자 권한으로 실행할 수 있는 Electron 포터블(`AhBi-Defender-Guard-Portable-1.1.1.exe`)과 Tauri 초경량 포터블(`AhBi-Defender-Guard-Tauri-Portable-1.1.1.exe`)을 제공합니다.
+- **자동 업데이터 설치 파일 매칭 정교화**: 릴리스에 Setup과 Portable 실행 파일이 함께 제공될 때 실행 환경(Electron/Tauri)에 맞는 설치 파일(`*Setup*.exe`)을 우선 선택합니다.
 
 ### 4. 앱 그림
 > ※ 블로거 작성 화면에서 실행 화면 캡처 이미지를 아래 위치에 삽입해 주세요.  
@@ -33,15 +33,15 @@
 
 ### 5. 다운로드
 - **공식 GitHub 릴리스 다운로드**: https://github.com/AhBiYout-all/ahbi-defender-guard/releases/latest
-  - `AhBi-Defender-Guard-Setup-1.1.0.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Portable-1.1.0.exe` (Electron · 무설치 포터블 단일 실행 파일)
-  - `AhBi-Defender-Guard-Tauri-Setup-1.1.0.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Tauri-Portable-1.1.0.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
-- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.1.0.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
+  - `AhBi-Defender-Guard-Setup-1.1.1.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Portable-1.1.1.exe` (Electron · 무설치 포터블 단일 실행 파일)
+  - `AhBi-Defender-Guard-Tauri-Setup-1.1.1.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Tauri-Portable-1.1.1.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
+- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.1.1.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
 
 ### 6. 버전정보
-- **현재 버전**: v1.1.0 (SemVer 2.0.0 마이너 릴리스)
-- **배포일**: 2026년 12월 3일
+- **현재 버전**: v1.1.1 (SemVer 2.0.0 패치 릴리스)
+- **배포일**: 2026년 12월 4일
 - **버전 관리 체계**: `MAJOR.MINOR.PATCH` 3단계 유의적 버전 관리
 
 ### 7. 시스템 요구 사항
@@ -58,6 +58,8 @@
 - **공식 구글 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
 
 ### 9. 전체 업데이트
+- **v1.1.1**
+  - `tsconfig.json`에 빌드 출력 및 `src-tauri/target` 제외 규칙을 추가해 CI 캐시 복원 시 발생하던 `tsc --noEmit`(`TS1490`) 검증 오류 수정
 - **v1.1.0**
   - Electron(`AhBi-Defender-Guard-Portable-*.exe`) 및 Tauri v2(`AhBi-Defender-Guard-Tauri-Portable-*.exe`) 무설치 포터블 단일 실행 파일 빌드·배포 기능 추가
   - GitHub Actions 릴리스 파이프라인에서 Electron Setup/Portable 및 Tauri Setup/Portable 4종 `.exe` 자산을 자동 빌드·검증해 첨부하도록 확장
@@ -81,11 +83,11 @@
 
 ```html
 <!-- 1. 제목 (블로거 제목란에 입력) -->
-<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.1.0 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (설치형/포터블 지원) -->
+<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.1.1 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (설치형/포터블 지원) -->
 
 <div style="font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; line-height: 1.75; color: #1e293b; max-width: 820px; margin: 0 auto;">
   <h1 style="font-size: 24px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #059669; padding-bottom: 10px;">
-    [Windows PC 유틸리티] AhBi Defender Guard v1.1.0 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (설치형/포터블 지원)
+    [Windows PC 유틸리티] AhBi Defender Guard v1.1.1 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (설치형/포터블 지원)
   </h1>
 
   <!-- 2. 본문 -->
@@ -104,11 +106,11 @@
   </ul>
 
   <!-- 3. 업데이트 -->
-  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.1.0)</h2>
+  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.1.1)</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>Windows 포터블 단일 실행 파일 배포 추가</strong>: 설치 과정 없이 USB나 폴더에서 바로 실행할 수 있는 Electron 및 Tauri 포터블 <code>.exe</code> 버전을 추가로 제공합니다.</li>
-    <li><strong>4종 릴리스 자산 자동 빌드·첨부</strong>: GitHub Actions에서 Electron·Tauri 설치 파일 및 포터블 실행 파일 4종을 자동 빌드·검증해 릴리스에 첨부합니다.</li>
-    <li><strong>자동 업데이터 에셋 매칭 개선</strong>: Setup과 Portable 파일이 함께 배포되는 릴리스에서도 실행 환경에 맞는 설치 파일을 정확히 우선 선택하도록 보강했습니다.</li>
+    <li><strong>TypeScript 정적 검증 안정화</strong>: GitHub Actions 캐시 환경에서 <code>src-tauri/target</code> 내 생성 파일이 검사되지 않도록 <code>tsconfig.json</code> 제외 범위를 명확히 설정했습니다.</li>
+    <li><strong>Windows 포터블 단일 실행 파일 배포</strong>: 설치 과정 없이 USB나 폴더에서 바로 실행할 수 있는 Electron 및 Tauri 포터블 <code>.exe</code> 버전을 함께 제공합니다.</li>
+    <li><strong>4종 릴리스 자산 자동 빌드 및 업데이터 매칭</strong>: Electron·Tauri 설치형/포터블 4종 빌드와 런타임별 <code>*Setup*.exe</code> 우선 매칭을 지원합니다.</li>
   </ul>
 
   <!-- 4. 앱 그림 -->
@@ -128,19 +130,19 @@
       </a>
     </p>
     <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
-      <li><code>AhBi-Defender-Guard-Setup-1.1.0.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Portable-1.1.0.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.1.0.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.1.0.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
-      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.1.0.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
+      <li><code>AhBi-Defender-Guard-Setup-1.1.1.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Portable-1.1.1.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.1.1.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.1.1.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
+      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.1.1.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
     </ul>
   </div>
 
   <!-- 6. 버전정보 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🏷️ 버전 정보</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>최신 버전</strong>: v1.1.0 (SemVer 2.0.0 · MINOR)</li>
-    <li><strong>배포일</strong>: 2026년 12월 3일</li>
+    <li><strong>최신 버전</strong>: v1.1.1 (SemVer 2.0.0 · PATCH)</li>
+    <li><strong>배포일</strong>: 2026년 12월 4일</li>
     <li><strong>버전 체계</strong>: MAJOR.MINOR.PATCH 3단계 유의적 버전 관리 적용</li>
   </ul>
 
@@ -166,6 +168,11 @@
   <!-- 9. 전체 업데이트 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">📝 전체 업데이트 내역 (기능 개선)</h2>
   <div style="border-left: 3px solid #cbd5e1; padding-left: 14px;">
+    <p style="margin: 8px 0 4px;"><strong>v1.1.1</strong></p>
+    <ul style="margin: 0 0 12px; padding-left: 18px;">
+      <li><code>tsconfig.json</code> 빌드 산출물 및 <code>src-tauri/target</code> 제외 설정으로 CI 캐시 복원 시 <code>tsc --noEmit</code>(<code>TS1490</code>) 오류 해결</li>
+    </ul>
+
     <p style="margin: 8px 0 4px;"><strong>v1.1.0</strong></p>
     <ul style="margin: 0 0 12px; padding-left: 18px;">
       <li>Electron(<code>AhBi-Defender-Guard-Portable-*.exe</code>) 및 Tauri v2(<code>AhBi-Defender-Guard-Tauri-Portable-*.exe</code>) 무설치 포터블 단일 실행 파일 배포 추가</li>

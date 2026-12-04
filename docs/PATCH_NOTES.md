@@ -1,3 +1,18 @@
+# 🛠 AhBi Defender Guard v1.1.1 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.1.1 (TypeScript 정적 검증 `src-tauri/target` 캐시 충돌 해결)
+- **배포일**: 2026년 12월 4일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. CI 환경 `tsc --noEmit` 바이너리 에셋 스캔 오류(`TS1490`) 수정
+- GitHub Actions에서 `actions/cache@v4`가 `src-tauri/target/` 빌드 캐시를 복원한 뒤 `npm run lint`(`tsc --noEmit`)를 실행할 때, `tsconfig.json`의 `allowJs: true` 설정으로 인해 `tauri-codegen-assets/*.js` 압축/바이너리 에셋까지 타입 검사 대상에 포함되던 문제를 해결했습니다.
+- `tsconfig.json`에 `"include"`(`src`, `vite.config.ts`, `main.js`, `preload.js`) 및 `"exclude"`(`node_modules`, `dist`, `release`, `src-tauri`, `build`)를 명시하여 빌드 산출물과 Tauri 타겟 폴더가 타입 검증에 혼입되지 않도록 차단했습니다.
+
+---
+
 # 🛠 AhBi Defender Guard v1.1.0 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요

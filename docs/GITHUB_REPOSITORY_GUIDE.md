@@ -6,7 +6,7 @@
 
 ## [작성 모드 (서식 있는 텍스트)]
 
-# 🛡️ AhBi Defender Guard (v1.1.0)
+# 🛡️ AhBi Defender Guard (v1.1.1)
 
 **AhBi Defender Guard**는 Windows 10/11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙을 안전하고 일관되게 관리하기 위한 **Windows PC 전용** 데스크톱 유틸리티입니다.
 
@@ -49,7 +49,7 @@
 
 ```html
 <section>
-  <h1>🛡️ AhBi Defender Guard (v1.1.0)</h1>
+  <h1>🛡️ AhBi Defender Guard (v1.1.1)</h1>
   <p>
     <strong>AhBi Defender Guard</strong>는 Windows 10/11 환경에서 Microsoft Defender 바이러스 백신의
     <strong>경로(Path)</strong>, <strong>확장자(Extension)</strong>, <strong>프로세스(Process)</strong> 검사 예외 규칙을
