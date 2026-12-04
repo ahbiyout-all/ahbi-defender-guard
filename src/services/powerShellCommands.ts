@@ -1,4 +1,4 @@
-import { sanitizeForPowerShell } from '@/utils/security';
+import { isValidIpOrCidr, sanitizeForPowerShell } from '@/utils/security';
 
 function wrapTryCatch(body: string): string {
   return `
@@ -10,6 +10,83 @@ function wrapTryCatch(body: string): string {
     }
   `.trim();
 }
+
+const DEFENDER_SECURITY_SNAPSHOT_SCRIPT = `
+  $st = Get-MpComputerStatus -ErrorAction Stop
+  $pref = Get-MpPreference -ErrorAction Stop
+  $svc = Get-Service -Name WinDefend -ErrorAction SilentlyContinue
+  $notifSuppress = $false
+  try {
+    $uxReg = Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\UX Configuration' -Name 'Notification_Suppress' -ErrorAction SilentlyContinue
+    if ($uxReg -and [int]$uxReg.Notification_Suppress -eq 1) { $notifSuppress = $true }
+  } catch {}
+  $threats = @()
+  try {
+    $catalog = @{}
+    $allThreats = Get-MpThreat -ErrorAction SilentlyContinue
+    if ($allThreats) {
+      foreach ($t in @($allThreats)) {
+        $catalog[[string]$t.ThreatID] = $t
+      }
+    }
+    $detections = Get-MpThreatDetection -ErrorAction SilentlyContinue | Sort-Object InitialDetectionTime -Descending | Select-Object -First 15
+    foreach ($d in @($detections)) {
+      $tInfo = $catalog[[string]$d.ThreatID]
+      $tName = if ($tInfo -and $tInfo.ThreatName) { [string]$tInfo.ThreatName } else { "Threat #$($d.ThreatID)" }
+      $tSev = if ($tInfo -and $tInfo.SeverityID -ne $null) { [string]$tInfo.SeverityID } else { '' }
+      $tRes = if ($d.Resources) { @($d.Resources | ForEach-Object { [string]$_ }) | Select-Object -First 3 } else { @() }
+      $tTime = if ($d.InitialDetectionTime) { ([datetime]$d.InitialDetectionTime).ToString('yyyy-MM-dd HH:mm') } else { '' }
+      $threats += @{
+        id = [string]$d.DetectionID
+        name = $tName
+        severity = $tSev
+        time = $tTime
+        resources = $tRes
+        actionSuccess = [bool]$d.ActionSuccess
+      }
+    }
+  } catch {}
+  $sigUpdated = if ($st.AntivirusSignatureLastUpdated) { ([datetime]$st.AntivirusSignatureLastUpdated).ToString('yyyy-MM-dd HH:mm') } else { '' }
+  $quickEnd = if ($st.QuickScanEndTime) { ([datetime]$st.QuickScanEndTime).ToString('yyyy-MM-dd HH:mm') } else { '' }
+  $fullEnd = if ($st.FullScanEndTime) { ([datetime]$st.FullScanEndTime).ToString('yyyy-MM-dd HH:mm') } else { '' }
+  $res = @{
+    status = @{
+      realTimeProtectionEnabled = [bool]$st.RealTimeProtectionEnabled
+      disableRealtimeMonitoringPref = [bool]$pref.DisableRealtimeMonitoring
+      antivirusEnabled = [bool]$st.AntivirusEnabled
+      tamperProtected = [bool]$st.IsTamperProtected
+      behaviorMonitorEnabled = [bool]$st.BehaviorMonitorEnabled
+      ioavProtectionEnabled = [bool]$st.IoavProtectionEnabled
+      serviceStatus = if ($svc) { [string]$svc.Status } else { '' }
+      engineVersion = [string]$st.AMEngineVersion
+      signatureVersion = [string]$st.AntivirusSignatureVersion
+    }
+    disableBehaviorMonitoringPref = [bool]$pref.DisableBehaviorMonitoring
+    disableIOAVProtectionPref = [bool]$pref.DisableIOAVProtection
+    mapsReporting = [string]$pref.MAPSReporting
+    submitSamplesConsent = [string]$pref.SubmitSamplesConsent
+    disableBlockAtFirstSeen = [bool]$pref.DisableBlockAtFirstSeen
+    cloudBlockLevel = [string]$pref.CloudBlockLevel
+    notificationsSuppressed = $notifSuppress
+    controlledFolderAccess = [string]$pref.EnableControlledFolderAccess
+    protectedFolders = if ($pref.ControlledFolderAccessProtectedFolders) { @($pref.ControlledFolderAccessProtectedFolders) } else { @() }
+    allowedApps = if ($pref.ControlledFolderAccessAllowedApplications) { @($pref.ControlledFolderAccessAllowedApplications) } else { @() }
+    puaProtection = [string]$pref.PUAProtection
+    networkProtection = [string]$pref.EnableNetworkProtection
+    scanAvgCpuLoadFactor = if ($pref.ScanAvgCPULoadFactor -ne $null) { [int]$pref.ScanAvgCPULoadFactor } else { 50 }
+    disableArchiveScanning = [bool]$pref.DisableArchiveScanning
+    disableScriptScanning = [bool]$pref.DisableScriptScanning
+    disableRemovableDriveScanning = [bool]$pref.DisableRemovableDriveScanning
+    disableScanningMappedNetworkDrives = [bool]$pref.DisableScanningMappedNetworkDrivesForFullScan
+    disableEmailScanning = [bool]$pref.DisableEmailScanning
+    exclusionIpAddresses = if ($pref.ExclusionIpAddress) { @($pref.ExclusionIpAddress) } else { @() }
+    signatureLastUpdated = $sigUpdated
+    quickScanEndTime = $quickEnd
+    fullScanEndTime = $fullEnd
+    recentThreats = $threats
+  }
+  ConvertTo-Json $res -Depth 4 -Compress
+`;
 
 export function getPowerShellCommandForAction(action: string, payload?: any): string {
   switch (action) {
@@ -230,8 +307,180 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
       `);
     }
 
-    case 'defender-open-security':
-      return wrapTryCatch(`Start-Process "windowsdefender://threatsettings" -ErrorAction Stop`);
+    case 'defender-open-security': {
+      const target = String(payload?.target || 'threatsettings');
+      const allowedTargets = new Set(['threatsettings', 'threat', 'ransomwareprotection', 'protectionhistory']);
+      const safeTarget = allowedTargets.has(target) ? target : 'threatsettings';
+      return wrapTryCatch(`Start-Process "windowsdefender://${safeTarget}" -ErrorAction Stop`);
+    }
+
+    case 'defender-get-security-config':
+      return wrapTryCatch(DEFENDER_SECURITY_SNAPSHOT_SCRIPT);
+
+    case 'defender-set-preference': {
+      const key = String(payload?.key || '');
+      const val = payload?.value;
+      const boolKeys = new Set([
+        'DisableRealtimeMonitoring',
+        'DisableBehaviorMonitoring',
+        'DisableIOAVProtection',
+        'DisableBlockAtFirstSeen',
+        'DisableArchiveScanning',
+        'DisableScriptScanning',
+        'DisableRemovableDriveScanning',
+        'DisableScanningMappedNetworkDrivesForFullScan',
+        'DisableEmailScanning'
+      ]);
+      const enumMap: Record<string, Set<string>> = {
+        MAPSReporting: new Set(['Disabled', 'Basic', 'Advanced']),
+        SubmitSamplesConsent: new Set(['AlwaysPrompt', 'SendSafeSamples', 'NeverSend', 'SendAllSamples']),
+        CloudBlockLevel: new Set(['Default', 'High', 'HighPlus', 'ZeroTolerance']),
+        EnableControlledFolderAccess: new Set(['Disabled', 'Enabled', 'AuditMode']),
+        PUAProtection: new Set(['Disabled', 'Enabled', 'AuditMode']),
+        EnableNetworkProtection: new Set(['Disabled', 'Enabled', 'AuditMode'])
+      };
+
+      if (boolKeys.has(key)) {
+        const psBool = Boolean(val) ? '$true' : '$false';
+        if (key === 'DisableRealtimeMonitoring') {
+          const wantDisabled = Boolean(val);
+          return wrapTryCatch(`
+            Set-MpPreference -DisableRealtimeMonitoring ${psBool} -ErrorAction Stop
+            for ($i = 0; $i -lt 24; $i++) {
+              Start-Sleep -Milliseconds 250
+              $chk = Get-MpComputerStatus -ErrorAction Stop
+              if ($chk -and ([bool]$chk.RealTimeProtectionEnabled -eq ${wantDisabled ? '$false' : '$true'})) {
+                break
+              }
+              if ($i -eq 8) {
+                try { Set-MpPreference -DisableRealtimeMonitoring ${psBool} -ErrorAction SilentlyContinue } catch {}
+              }
+            }
+            ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+          `);
+        }
+        return wrapTryCatch(`
+          Set-MpPreference -${key} ${psBool} -ErrorAction Stop
+          Start-Sleep -Milliseconds 300
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+
+      if (key in enumMap && typeof val === 'string' && enumMap[key].has(val)) {
+        return wrapTryCatch(`
+          Set-MpPreference -${key} ${val} -ErrorAction Stop
+          Start-Sleep -Milliseconds 300
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+
+      if (key === 'ScanAvgCPULoadFactor') {
+        const pct = Math.min(100, Math.max(5, Math.round(Number(val) || 50)));
+        return wrapTryCatch(`
+          Set-MpPreference -ScanAvgCPULoadFactor ${pct} -ErrorAction Stop
+          Start-Sleep -Milliseconds 250
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+
+      return '';
+    }
+
+    case 'defender-set-notification-policy': {
+      const suppressVal = payload?.suppress ? 1 : 0;
+      return wrapTryCatch(`
+        $regPath = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\UX Configuration'
+        if (-not (Test-Path $regPath)) {
+          New-Item -Path $regPath -Force -ErrorAction Stop | Out-Null
+        }
+        New-ItemProperty -Path $regPath -Name 'Notification_Suppress' -Value ${suppressVal} -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+        Start-Sleep -Milliseconds 200
+        ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+      `);
+    }
+
+    case 'defender-manage-cfa-list': {
+      const listType = String(payload?.listType || '');
+      const operation = payload?.operation === 'remove' ? 'Remove-MpPreference' : 'Add-MpPreference';
+      const rawValue = String(payload?.value || '').trim();
+      if (!rawValue) return '';
+
+      if (listType === 'exclusionIp') {
+        if (!isValidIpOrCidr(rawValue)) return '';
+        const safeIp = sanitizeForPowerShell(rawValue);
+        return wrapTryCatch(`
+          ${operation} -ExclusionIpAddress "${safeIp}" -ErrorAction Stop
+          Start-Sleep -Milliseconds 200
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+
+      const safeVal = sanitizeForPowerShell(rawValue);
+      if (!safeVal) return '';
+
+      if (listType === 'protectedFolder') {
+        return wrapTryCatch(`
+          ${operation} -ControlledFolderAccessProtectedFolders "${safeVal}" -ErrorAction Stop
+          Start-Sleep -Milliseconds 200
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+
+      if (listType === 'allowedApp') {
+        return wrapTryCatch(`
+          ${operation} -ControlledFolderAccessAllowedApplications "${safeVal}" -ErrorAction Stop
+          Start-Sleep -Milliseconds 200
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+
+      return '';
+    }
+
+    case 'defender-run-scan': {
+      const scanType = String(payload?.scanType || 'QuickScan');
+      if (scanType === 'QuickScan') {
+        return wrapTryCatch(`
+          Start-MpScan -ScanType QuickScan -ErrorAction Stop
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+      if (scanType === 'FullScan') {
+        return wrapTryCatch(`
+          Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command "Start-MpScan -ScanType FullScan"' -WindowStyle Minimized -ErrorAction Stop
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+      if (scanType === 'CustomScan') {
+        const safePath = sanitizeForPowerShell(String(payload?.scanPath || '').trim());
+        if (!safePath) return '';
+        return wrapTryCatch(`
+          Start-MpScan -ScanType CustomScan -ScanPath "${safePath}" -ErrorAction Stop
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+      if (scanType === 'OfflineScan') {
+        return wrapTryCatch(`
+          Start-MpWDOScan -ErrorAction Stop
+          ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+        `);
+      }
+      return '';
+    }
+
+    case 'defender-update-signatures':
+      return wrapTryCatch(`
+        Update-MpSignature -ErrorAction Stop
+        Start-Sleep -Milliseconds 300
+        ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+      `);
+
+    case 'defender-clear-threat-history':
+      return wrapTryCatch(`
+        Remove-MpThreat -ErrorAction Stop
+        Start-Sleep -Milliseconds 250
+        ${DEFENDER_SECURITY_SNAPSHOT_SCRIPT}
+      `);
 
     default:
       return '';

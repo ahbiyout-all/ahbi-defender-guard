@@ -1,3 +1,24 @@
+# 🛠 AhBi Defender Guard v1.4.0 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.4.0 (Windows Defender 보안 제어 탭 신설 — 바이러스·위협 방지 통합 제어)
+- **배포일**: 2026년 12월 4일
+- **구분**: 마이너(MINOR)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. Defender 보안 제어 탭 (`DefenderControlWorkspace.tsx`) 신설
+- 상단 메인 내비게이션에 **보안 제어**(`Security`) 탭을 신설하여 Microsoft Defender의 핵심 보안 설정과 검사·방어 기능을 한 화면에서 체계적으로 조회·제어할 수 있도록 확장했습니다.
+- **핵심 보호 · 클라우드 설정**: 실시간 보호, 동작 모니터링, 다운로드·첨부 검사(IOAV), 클라우드 전송 보호(`MAPSReporting`: 꺼짐/기본/고급), 자동 샘플 전송(`SubmitSamplesConsent`), 첫 발견 시 차단(`DisableBlockAtFirstSeen`), 클라우드 차단 수준(`CloudBlockLevel`), 보안 알림 억제 정책(`Notification_Suppress`) 전환을 지원하며 변조 방지(Tamper Protection) 및 정책 잠금 여부를 정확히 교차 검증·안내합니다.
+- **랜섬웨어 방지 · 앱 · 네트워크 보호**: 제어된 폴더 액세스(`EnableControlledFolderAccess` 꺼짐/켜짐/감사 모드), 보호된 폴더(`ControlledFolderAccessProtectedFolders`) 및 허용 앱(`ControlledFolderAccessAllowedApplications`) 탐색기 선택 등록·삭제, PUA 차단(`PUAProtection`), 네트워크 보호(`EnableNetworkProtection`)를 제공합니다.
+- **즉시 검사 · 정의 업데이트 · 위협 기록**: 빠른 검사, 백그라운드 전체 검사, 사용자 지정 폴더 검사(`Start-MpScan`), 확인 모달 기반 오프라인 검사 예약(`Start-MpWDOScan`), 보안 인텔리전스 업데이트(`Update-MpSignature`), 최근 위협 탐지 기록 조회(`Get-MpThreatDetection`) 및 캐시 정리(`Remove-MpThreat`)를 지원합니다.
+- **세부 검사 성능 및 IP 예외**: 검사 시 최대 CPU 점유율 제한(`ScanAvgCPULoadFactor` 5%~100%), 압축 파일·스크립트·이동식 드라이브·네트워크 드라이브·이메일 검사 토글 및 IPv4/IPv6/CIDR 검증 기반 **IP 주소 예외(`ExclusionIpAddress`)** 관리 기능을 추가했습니다.
+
+### 2. IPC 허용 목록, PowerShell 스냅샷 엔진 및 웹 미리보기 통합
+- `main.js` `execute-system-action` 허용 목록과 `powerShellCommands.ts` · `systemApi.ts`에 7종의 보안 제어 커맨드(`defender-get-security-config`, `defender-set-preference`, `defender-set-notification-policy`, `defender-manage-cfa-list`, `defender-run-scan`, `defender-update-signatures`, `defender-clear-threat-history`)를 엄격한 화이트리스트 및 입력 검증(`isValidIpOrCidr`)과 함께 추가하고 브라우저 미리보기 시뮬레이션을 연동했습니다.
+
+---
+
 # 🛠 AhBi Defender Guard v1.3.1 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요

@@ -1,6 +1,17 @@
-import { DefenderExclusions, DefenderStatus, RunningProcessItem } from '@/types';
+import {
+  CloudBlockLevelType,
+  DefenderExclusions,
+  DefenderSecurityConfig,
+  DefenderStatus,
+  GuardFeatureState,
+  MapsReportingLevel,
+  RunningProcessItem,
+  SampleConsentLevel,
+  ThreatDetectionItem
+} from '@/types';
 import { getPowerShellCommandForAction } from './powerShellCommands';
 import { safeStorage } from '@/utils/safeStorage';
+import { isValidIpOrCidr } from '@/utils/security';
 import { WinpeDialog } from '@/lib/winpeDialog';
 
 const STORAGE_KEY = 'mock_defender_exclusions';
@@ -89,6 +100,111 @@ function getWebDefenderStatus(): DefenderStatus {
 
 function saveWebDefenderStatus(status: DefenderStatus): void {
   safeStorage.setItem(MOCK_STATUS_KEY, JSON.stringify(status));
+}
+
+const MOCK_SECURITY_KEY = 'mock_defender_security_config';
+
+function getWebDefenderSecurityConfig(): DefenderSecurityConfig {
+  const status = getWebDefenderStatus();
+  const raw = safeStorage.getItem(MOCK_SECURITY_KEY);
+  const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  if (raw) {
+    try {
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') {
+        return {
+          status,
+          disableBehaviorMonitoringPref: Boolean(p.disableBehaviorMonitoringPref ?? !status.behaviorMonitorEnabled),
+          disableIOAVProtectionPref: Boolean(p.disableIOAVProtectionPref ?? !status.ioavProtectionEnabled),
+          mapsReporting: normalizeMapsReporting(p.mapsReporting),
+          submitSamplesConsent: normalizeSampleConsent(p.submitSamplesConsent),
+          disableBlockAtFirstSeen: Boolean(p.disableBlockAtFirstSeen),
+          cloudBlockLevel: normalizeCloudBlockLevel(p.cloudBlockLevel),
+          notificationsSuppressed: Boolean(p.notificationsSuppressed),
+          controlledFolderAccess: normalizeGuardState(p.controlledFolderAccess),
+          protectedFolders: Array.isArray(p.protectedFolders) ? p.protectedFolders : ['C:\\Users\\Developer\\Documents'],
+          allowedApps: Array.isArray(p.allowedApps) ? p.allowedApps : [],
+          puaProtection: normalizeGuardState(p.puaProtection ?? 'Enabled'),
+          networkProtection: normalizeGuardState(p.networkProtection ?? 'Enabled'),
+          scanAvgCpuLoadFactor: typeof p.scanAvgCpuLoadFactor === 'number' ? p.scanAvgCpuLoadFactor : 50,
+          disableArchiveScanning: Boolean(p.disableArchiveScanning),
+          disableScriptScanning: Boolean(p.disableScriptScanning),
+          disableRemovableDriveScanning: Boolean(p.disableRemovableDriveScanning),
+          disableScanningMappedNetworkDrives: Boolean(p.disableScanningMappedNetworkDrives ?? true),
+          disableEmailScanning: Boolean(p.disableEmailScanning),
+          exclusionIpAddresses: Array.isArray(p.exclusionIpAddresses) ? p.exclusionIpAddresses : [],
+          signatureLastUpdated: String(p.signatureLastUpdated || nowStr),
+          quickScanEndTime: String(p.quickScanEndTime || nowStr),
+          fullScanEndTime: typeof p.fullScanEndTime === 'string' ? p.fullScanEndTime : '',
+          recentThreats: Array.isArray(p.recentThreats) ? p.recentThreats : []
+        };
+      }
+    } catch {
+      // fallback below
+    }
+  }
+
+  return {
+    status,
+    disableBehaviorMonitoringPref: !status.behaviorMonitorEnabled,
+    disableIOAVProtectionPref: !status.ioavProtectionEnabled,
+    mapsReporting: 'Advanced',
+    submitSamplesConsent: 'SendSafeSamples',
+    disableBlockAtFirstSeen: false,
+    cloudBlockLevel: 'Default',
+    notificationsSuppressed: false,
+    controlledFolderAccess: 'Disabled',
+    protectedFolders: ['C:\\Users\\Developer\\Documents'],
+    allowedApps: [],
+    puaProtection: 'Enabled',
+    networkProtection: 'Enabled',
+    scanAvgCpuLoadFactor: 50,
+    disableArchiveScanning: false,
+    disableScriptScanning: false,
+    disableRemovableDriveScanning: false,
+    disableScanningMappedNetworkDrives: true,
+    disableEmailScanning: false,
+    exclusionIpAddresses: [],
+    signatureLastUpdated: nowStr,
+    quickScanEndTime: nowStr,
+    fullScanEndTime: '',
+    recentThreats: []
+  };
+}
+
+function saveWebDefenderSecurityConfig(cfg: DefenderSecurityConfig): void {
+  saveWebDefenderStatus(cfg.status);
+  safeStorage.setItem(MOCK_SECURITY_KEY, JSON.stringify(cfg));
+}
+
+function normalizeMapsReporting(val: unknown): MapsReportingLevel {
+  const s = String(val ?? '').trim();
+  if (s === '0' || /^disabled$/i.test(s)) return 'Disabled';
+  if (s === '1' || /^basic$/i.test(s)) return 'Basic';
+  return 'Advanced';
+}
+
+function normalizeSampleConsent(val: unknown): SampleConsentLevel {
+  const s = String(val ?? '').trim();
+  if (s === '0' || /^alwaysprompt$/i.test(s)) return 'AlwaysPrompt';
+  if (s === '2' || /^neversend$/i.test(s)) return 'NeverSend';
+  if (s === '3' || /^sendallsamples$/i.test(s)) return 'SendAllSamples';
+  return 'SendSafeSamples';
+}
+
+function normalizeCloudBlockLevel(val: unknown): CloudBlockLevelType {
+  const s = String(val ?? '').trim();
+  if (s === '2' || /^high$/i.test(s)) return 'High';
+  if (s === '4' || /^highplus$/i.test(s)) return 'HighPlus';
+  if (s === '6' || /^zerotolerance$/i.test(s)) return 'ZeroTolerance';
+  return 'Default';
+}
+
+function normalizeGuardState(val: unknown): GuardFeatureState {
+  const s = String(val ?? '').trim();
+  if (s === '1' || /^enabled$/i.test(s)) return 'Enabled';
+  if (s === '2' || /^auditmode$/i.test(s)) return 'AuditMode';
+  return 'Disabled';
 }
 
 function getWebSampleProcesses(): RunningProcessItem[] {
@@ -241,6 +357,124 @@ export const systemApi = {
 
       if (action === 'defender-open-security') {
         return { success: false, error: 'Windows Security settings shortcut is only available on Windows desktop.' };
+      }
+
+      if (action === 'defender-get-security-config') {
+        return { success: true, output: JSON.stringify(getWebDefenderSecurityConfig()) };
+      }
+
+      if (action === 'defender-set-preference') {
+        const cfg = getWebDefenderSecurityConfig();
+        const key = String(payload?.key || '');
+        const val = payload?.value;
+
+        if (key === 'DisableRealtimeMonitoring') {
+          const disabled = Boolean(val);
+          cfg.status.realTimeProtectionEnabled = !disabled;
+          cfg.status.disableRealtimeMonitoringPref = disabled;
+        } else if (key === 'DisableBehaviorMonitoring') {
+          const disabled = Boolean(val);
+          cfg.status.behaviorMonitorEnabled = !disabled;
+          cfg.disableBehaviorMonitoringPref = disabled;
+        } else if (key === 'DisableIOAVProtection') {
+          const disabled = Boolean(val);
+          cfg.status.ioavProtectionEnabled = !disabled;
+          cfg.disableIOAVProtectionPref = disabled;
+        } else if (key === 'DisableBlockAtFirstSeen') {
+          cfg.disableBlockAtFirstSeen = Boolean(val);
+        } else if (key === 'DisableArchiveScanning') {
+          cfg.disableArchiveScanning = Boolean(val);
+        } else if (key === 'DisableScriptScanning') {
+          cfg.disableScriptScanning = Boolean(val);
+        } else if (key === 'DisableRemovableDriveScanning') {
+          cfg.disableRemovableDriveScanning = Boolean(val);
+        } else if (key === 'DisableScanningMappedNetworkDrivesForFullScan') {
+          cfg.disableScanningMappedNetworkDrives = Boolean(val);
+        } else if (key === 'DisableEmailScanning') {
+          cfg.disableEmailScanning = Boolean(val);
+        } else if (key === 'MAPSReporting') {
+          cfg.mapsReporting = normalizeMapsReporting(val);
+        } else if (key === 'SubmitSamplesConsent') {
+          cfg.submitSamplesConsent = normalizeSampleConsent(val);
+        } else if (key === 'CloudBlockLevel') {
+          cfg.cloudBlockLevel = normalizeCloudBlockLevel(val);
+        } else if (key === 'EnableControlledFolderAccess') {
+          cfg.controlledFolderAccess = normalizeGuardState(val);
+        } else if (key === 'PUAProtection') {
+          cfg.puaProtection = normalizeGuardState(val);
+        } else if (key === 'EnableNetworkProtection') {
+          cfg.networkProtection = normalizeGuardState(val);
+        } else if (key === 'ScanAvgCPULoadFactor') {
+          cfg.scanAvgCpuLoadFactor = Math.min(100, Math.max(5, Math.round(Number(val) || 50)));
+        } else {
+          return { success: false, error: `Unsupported preference key: ${key}` };
+        }
+
+        cfg.status.lastSynced = new Date().toLocaleTimeString([], { hour12: false });
+        saveWebDefenderSecurityConfig(cfg);
+        return { success: true, output: JSON.stringify(cfg) };
+      }
+
+      if (action === 'defender-set-notification-policy') {
+        const cfg = getWebDefenderSecurityConfig();
+        cfg.notificationsSuppressed = Boolean(payload?.suppress);
+        cfg.status.lastSynced = new Date().toLocaleTimeString([], { hour12: false });
+        saveWebDefenderSecurityConfig(cfg);
+        return { success: true, output: JSON.stringify(cfg) };
+      }
+
+      if (action === 'defender-manage-cfa-list') {
+        const cfg = getWebDefenderSecurityConfig();
+        const listType = String(payload?.listType || '');
+        const op = payload?.operation === 'remove' ? 'remove' : 'add';
+        const val = String(payload?.value || '').trim();
+        if (!val) return { success: false, error: 'Empty value.' };
+
+        if (listType === 'exclusionIp' && !isValidIpOrCidr(val)) {
+          return { success: false, error: 'Invalid IPv4 / IPv6 / CIDR address.' };
+        }
+
+        const keyMap: Record<string, 'protectedFolders' | 'allowedApps' | 'exclusionIpAddresses'> = {
+          protectedFolder: 'protectedFolders',
+          allowedApp: 'allowedApps',
+          exclusionIp: 'exclusionIpAddresses'
+        };
+        const targetKey = keyMap[listType];
+        if (!targetKey) return { success: false, error: `Unsupported list type: ${listType}` };
+
+        if (op === 'add') {
+          if (!cfg[targetKey].some((item) => item.toLowerCase() === val.toLowerCase())) {
+            cfg[targetKey] = [...cfg[targetKey], val];
+          }
+        } else {
+          cfg[targetKey] = cfg[targetKey].filter((item) => item.toLowerCase() !== val.toLowerCase());
+        }
+        saveWebDefenderSecurityConfig(cfg);
+        return { success: true, output: JSON.stringify(cfg) };
+      }
+
+      if (action === 'defender-run-scan') {
+        const cfg = getWebDefenderSecurityConfig();
+        const scanType = String(payload?.scanType || 'QuickScan');
+        const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
+        if (scanType === 'QuickScan') cfg.quickScanEndTime = nowStr;
+        if (scanType === 'FullScan') cfg.fullScanEndTime = nowStr;
+        saveWebDefenderSecurityConfig(cfg);
+        return { success: true, output: JSON.stringify(cfg) };
+      }
+
+      if (action === 'defender-update-signatures') {
+        const cfg = getWebDefenderSecurityConfig();
+        cfg.signatureLastUpdated = new Date().toISOString().slice(0, 16).replace('T', ' ');
+        saveWebDefenderSecurityConfig(cfg);
+        return { success: true, output: JSON.stringify(cfg) };
+      }
+
+      if (action === 'defender-clear-threat-history') {
+        const cfg = getWebDefenderSecurityConfig();
+        cfg.recentThreats = [];
+        saveWebDefenderSecurityConfig(cfg);
+        return { success: true, output: JSON.stringify(cfg) };
       }
 
       if (action === 'system-get-processes') {
@@ -589,12 +823,237 @@ export const systemApi = {
     };
   },
 
-  openWindowsSecuritySettings: async (): Promise<{ success: boolean; error?: string }> => {
-    const res = await systemApi.executeSystemAction('defender-open-security');
+  openWindowsSecuritySettings: async (
+    target: 'threatsettings' | 'threat' | 'ransomwareprotection' | 'protectionhistory' = 'threatsettings'
+  ): Promise<{ success: boolean; error?: string }> => {
+    const res = await systemApi.executeSystemAction('defender-open-security', { target });
     return {
       success: res.success,
       error: res.error || res.output?.replace(/^::ERROR::/, '')
     };
+  },
+
+  normalizeDefenderSecurityConfig: (raw: any): DefenderSecurityConfig | null => {
+    if (!raw || typeof raw !== 'object' || !raw.status) return null;
+    const status = systemApi.normalizeDefenderStatus(raw.status);
+    if (!status) return null;
+
+    const toStrArr = (v: unknown): string[] => {
+      if (!Array.isArray(v)) return [];
+      return v.filter((i): i is string => typeof i === 'string' && i.trim().length > 0);
+    };
+
+    const threats: ThreatDetectionItem[] = Array.isArray(raw.recentThreats)
+      ? raw.recentThreats.map((t: any, idx: number) => ({
+          id: String(t?.id || idx),
+          name: String(t?.name || 'Unknown Threat'),
+          severity: typeof t?.severity === 'string' ? t.severity : undefined,
+          time: typeof t?.time === 'string' ? t.time : undefined,
+          resources: toStrArr(t?.resources),
+          actionSuccess: t?.actionSuccess !== undefined ? Boolean(t.actionSuccess) : undefined
+        }))
+      : [];
+
+    return {
+      status,
+      disableBehaviorMonitoringPref:
+        raw.disableBehaviorMonitoringPref !== undefined ? Boolean(raw.disableBehaviorMonitoringPref) : undefined,
+      disableIOAVProtectionPref:
+        raw.disableIOAVProtectionPref !== undefined ? Boolean(raw.disableIOAVProtectionPref) : undefined,
+      mapsReporting: normalizeMapsReporting(raw.mapsReporting),
+      submitSamplesConsent: normalizeSampleConsent(raw.submitSamplesConsent),
+      disableBlockAtFirstSeen: Boolean(raw.disableBlockAtFirstSeen),
+      cloudBlockLevel: normalizeCloudBlockLevel(raw.cloudBlockLevel),
+      notificationsSuppressed: Boolean(raw.notificationsSuppressed),
+      controlledFolderAccess: normalizeGuardState(raw.controlledFolderAccess),
+      protectedFolders: toStrArr(raw.protectedFolders),
+      allowedApps: toStrArr(raw.allowedApps),
+      puaProtection: normalizeGuardState(raw.puaProtection),
+      networkProtection: normalizeGuardState(raw.networkProtection),
+      scanAvgCpuLoadFactor: Math.min(100, Math.max(5, Math.round(Number(raw.scanAvgCpuLoadFactor) || 50))),
+      disableArchiveScanning: Boolean(raw.disableArchiveScanning),
+      disableScriptScanning: Boolean(raw.disableScriptScanning),
+      disableRemovableDriveScanning: Boolean(raw.disableRemovableDriveScanning),
+      disableScanningMappedNetworkDrives: Boolean(raw.disableScanningMappedNetworkDrives),
+      disableEmailScanning: Boolean(raw.disableEmailScanning),
+      exclusionIpAddresses: toStrArr(raw.exclusionIpAddresses),
+      signatureLastUpdated: typeof raw.signatureLastUpdated === 'string' ? raw.signatureLastUpdated : undefined,
+      quickScanEndTime: typeof raw.quickScanEndTime === 'string' ? raw.quickScanEndTime : undefined,
+      fullScanEndTime: typeof raw.fullScanEndTime === 'string' ? raw.fullScanEndTime : undefined,
+      recentThreats: threats
+    };
+  },
+
+  getDefenderSecurityConfig: async (): Promise<{
+    success: boolean;
+    config?: DefenderSecurityConfig;
+    error?: string;
+  }> => {
+    const res = await systemApi.executeSystemAction('defender-get-security-config');
+    if (!res.success || !res.output) {
+      return {
+        success: false,
+        error: res.error || res.output?.replace(/^::ERROR::/, '') || 'Failed to read Defender security settings.'
+      };
+    }
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    const config = systemApi.normalizeDefenderSecurityConfig(parsed);
+    if (!config) {
+      return { success: false, error: 'Failed to parse Defender security settings JSON.' };
+    }
+    return { success: true, config };
+  },
+
+  setDefenderPreference: async (
+    key: string,
+    value: boolean | string | number
+  ): Promise<{
+    success: boolean;
+    config?: DefenderSecurityConfig;
+    blockedByTamper?: boolean;
+    blockedByPolicy?: boolean;
+    error?: string;
+  }> => {
+    const res = await systemApi.executeSystemAction('defender-set-preference', { key, value });
+    if (!res.success) {
+      const latest = await systemApi.getDefenderSecurityConfig().catch(() => null);
+      return {
+        success: false,
+        config: latest?.config,
+        blockedByTamper: Boolean(latest?.config?.status.tamperProtected),
+        error: res.error || res.output?.replace(/^::ERROR::/, '') || 'Preference update failed.'
+      };
+    }
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || (await systemApi.getDefenderSecurityConfig()).config;
+
+    if (config) {
+      let mismatched = false;
+      if (key === 'DisableRealtimeMonitoring') {
+        mismatched = config.status.realTimeProtectionEnabled !== !Boolean(value);
+      } else if (key === 'DisableBehaviorMonitoring') {
+        mismatched = config.status.behaviorMonitorEnabled !== !Boolean(value);
+      } else if (key === 'DisableIOAVProtection') {
+        mismatched = config.status.ioavProtectionEnabled !== !Boolean(value);
+      } else if (key === 'DisableBlockAtFirstSeen') {
+        mismatched = config.disableBlockAtFirstSeen !== Boolean(value);
+      } else if (key === 'DisableArchiveScanning') {
+        mismatched = config.disableArchiveScanning !== Boolean(value);
+      } else if (key === 'DisableScriptScanning') {
+        mismatched = config.disableScriptScanning !== Boolean(value);
+      } else if (key === 'DisableRemovableDriveScanning') {
+        mismatched = config.disableRemovableDriveScanning !== Boolean(value);
+      } else if (key === 'DisableScanningMappedNetworkDrivesForFullScan') {
+        mismatched = config.disableScanningMappedNetworkDrives !== Boolean(value);
+      } else if (key === 'DisableEmailScanning') {
+        mismatched = config.disableEmailScanning !== Boolean(value);
+      } else if (key === 'MAPSReporting') {
+        mismatched = config.mapsReporting !== value;
+      } else if (key === 'SubmitSamplesConsent') {
+        mismatched = config.submitSamplesConsent !== value;
+      } else if (key === 'CloudBlockLevel') {
+        mismatched = config.cloudBlockLevel !== value;
+      } else if (key === 'EnableControlledFolderAccess') {
+        mismatched = config.controlledFolderAccess !== value;
+      } else if (key === 'PUAProtection') {
+        mismatched = config.puaProtection !== value;
+      } else if (key === 'EnableNetworkProtection') {
+        mismatched = config.networkProtection !== value;
+      }
+
+      if (mismatched) {
+        return {
+          success: false,
+          config,
+          blockedByTamper: config.status.tamperProtected,
+          blockedByPolicy: !config.status.tamperProtected
+        };
+      }
+    }
+
+    return { success: true, config };
+  },
+
+  setDefenderNotificationPolicy: async (
+    suppress: boolean
+  ): Promise<{ success: boolean; config?: DefenderSecurityConfig; error?: string }> => {
+    const res = await systemApi.executeSystemAction('defender-set-notification-policy', { suppress });
+    if (!res.success) {
+      return {
+        success: false,
+        error: res.error || res.output?.replace(/^::ERROR::/, '') || 'Failed to update notification policy.'
+      };
+    }
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    return { success: true, config };
+  },
+
+  manageDefenderList: async (
+    listType: 'protectedFolder' | 'allowedApp' | 'exclusionIp',
+    operation: 'add' | 'remove',
+    value: string
+  ): Promise<{ success: boolean; config?: DefenderSecurityConfig; error?: string }> => {
+    const res = await systemApi.executeSystemAction('defender-manage-cfa-list', { listType, operation, value });
+    if (!res.success) {
+      return {
+        success: false,
+        error: res.error || res.output?.replace(/^::ERROR::/, '') || 'Failed to update Defender list.'
+      };
+    }
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    return { success: true, config };
+  },
+
+  runDefenderScan: async (
+    scanType: 'QuickScan' | 'FullScan' | 'CustomScan' | 'OfflineScan',
+    scanPath?: string
+  ): Promise<{ success: boolean; config?: DefenderSecurityConfig; error?: string }> => {
+    const res = await systemApi.executeSystemAction('defender-run-scan', { scanType, scanPath });
+    if (!res.success) {
+      return {
+        success: false,
+        error: res.error || res.output?.replace(/^::ERROR::/, '') || 'Failed to execute Defender scan.'
+      };
+    }
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    return { success: true, config };
+  },
+
+  updateDefenderSignatures: async (): Promise<{
+    success: boolean;
+    config?: DefenderSecurityConfig;
+    error?: string;
+  }> => {
+    const res = await systemApi.executeSystemAction('defender-update-signatures');
+    if (!res.success) {
+      return {
+        success: false,
+        error: res.error || res.output?.replace(/^::ERROR::/, '') || 'Failed to update Defender signatures.'
+      };
+    }
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    return { success: true, config };
+  },
+
+  clearDefenderThreatHistory: async (): Promise<{
+    success: boolean;
+    config?: DefenderSecurityConfig;
+    error?: string;
+  }> => {
+    const res = await systemApi.executeSystemAction('defender-clear-threat-history');
+    if (!res.success) {
+      return {
+        success: false,
+        error: res.error || res.output?.replace(/^::ERROR::/, '') || 'Failed to clear threat history.'
+      };
+    }
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    return { success: true, config };
   },
 
   getRuntimeAppVersion: async (): Promise<string | null> => {

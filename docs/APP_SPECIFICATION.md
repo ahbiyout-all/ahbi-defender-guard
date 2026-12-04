@@ -1,6 +1,6 @@
 # AhBi Defender Guard 시스템 명세서 (Application Specification)
 
-**버전**: v1.3.1  
+**버전**: v1.4.0  
 **저장소**: `AhBiYout-all/ahbi-defender-guard`  
 **개발자 / 소속**: AhBiYout · (주)청운정보시스템 ([https://www.cisnet.co.kr](https://www.cisnet.co.kr))
 
@@ -19,9 +19,9 @@
 
 | 계층 | 주요 모듈 | 역할 |
 | :--- | :--- | :--- |
-| **UI / 상태 관리** | `src/App.tsx`, `src/store/useAppStore.ts`, `src/components/*` | 4개 작업 뷰(`예외 관리`, `추천 프리셋`, `스크립트 / 백업`, `작업 기록`), 실행 프로세스 피커 모달(`ProcessPickerModal.tsx`), 디펜더 중지/시작 모달(`DefenderControlModal.tsx`), 다국어(KO/EN), 라이트/다크 테마 |
-| **분류 및 보안 유틸리티** | `src/utils/exclusionClassifier.ts`, `src/utils/security.ts` | 경로·확장자(`*.ext` 포함)·프로세스 자동 분류, 대소문자 무시 중복 제거, 제어문자/스마트 따옴표/PowerShell 특수문자 이스케이프 |
-| **PowerShell 명령 생성** | `src/services/powerShellCommands.ts` | `Get-MpPreference`, `Get-MpComputerStatus`, `Set-MpPreference`(최대 6초 상태 전환 폴링·재시도 및 정책 교차 검증), `Add-MpPreference`, `Remove-MpPreference`, `Get-Process` 조회·제어 및 `try/catch -ErrorAction Stop` 오류 전파 |
+| **UI / 상태 관리** | `src/App.tsx`, `src/store/useAppStore.ts`, `src/components/*` | 5개 작업 뷰(`예외 관리`, `보안 제어`, `추천 프리셋`, `스크립트 / 백업`, `작업 기록`), 실행 프로세스 피커 모달(`ProcessPickerModal.tsx`), 디펜더 중지/시작 모달(`DefenderControlModal.tsx`), 다국어(KO/EN), 라이트/다크 테마 |
+| **분류 및 보안 유틸리티** | `src/utils/exclusionClassifier.ts`, `src/utils/security.ts` | 경로·확장자(`*.ext` 포함)·프로세스 자동 분류, 대소문자 무시 중복 제거, 제어문자/스마트 따옴표/PowerShell 특수문자 이스케이프, IP/CIDR 검증(`isValidIpOrCidr`) |
+| **PowerShell 명령 생성** | `src/services/powerShellCommands.ts` | `Get-MpPreference`, `Get-MpComputerStatus`, `Set-MpPreference`(최대 6초 상태 전환 폴링·재시도 및 정책 교차 검증), `Start-MpScan`/`Start-MpWDOScan`, `Update-MpSignature`, `Get-MpThreatDetection`, `Add/Remove-MpPreference`, `Get-Process` 조회·제어 및 `try/catch -ErrorAction Stop` 오류 전파 |
 | **런타임 브릿지** | `src/services/systemApi.ts`, `main.js`, `preload.js`, `src-tauri/src/*` | Electron IPC, Tauri v2 Command(`run_powershell`, `save_file`, `open_external`, `get_app_version`, `check_is_admin`), 네이티브 Save Dialog(`saveTextFile`), JSON 출력 추출, 브라우저 폴백 통합 제어 |
 | **Tauri 권한 및 매니페스트** | `src-tauri/capabilities/default.json`, `src-tauri/build.rs`, `src-tauri/admin.manifest` | Tauri v2 코어/다이얼로그 권한 부여, Windows `Common-Controls` v6(`TaskDialogIndirect` 지원) 및 `requireAdministrator` 매니페스트 내장 |
 | **실시간 자동 업데이터** | `src/services/updaterService.ts`, `src/components/UpdateModal.tsx` | GitHub Releases API 최신 버전 SemVer 비교, 런타임(Electron/Tauri · Setup/Portable)별 설치 에셋 매칭, 새 버전 알림 팝업 자동 실행 |
@@ -32,7 +32,7 @@
 
 1. **PowerShell 이스케이프 및 오류 전파**: `sanitizeForPowerShell()`은 `\r`, `\n`, `\0` 등 제어문자를 제거하고 스마트 따옴표를 정규화한 뒤 `` ` ``, `"`, `$` 문자를 이스케이프합니다. Electron/Tauri 모두 `chcp 65001` UTF-8 환경에서 `::ERROR::` 마커를 파싱해 정확한 실패 사유를 반환합니다.
 2. **외부 URL 화이트리스트**: `updaterService.ts`, Electron `main.js`(`open-external`), Tauri `src-tauri/src/lib.rs`(`open_external`) 모두 `https:` 프로토콜과 허용된 공식 도메인(`github.com`, `objects.githubusercontent.com`, `github-releases.githubusercontent.com`, `ahbiyoutvibe.blogspot.com`, `cisnet.co.kr`)만 허용합니다.
-3. **IPC 액션 허용 목록 & 파일 저장 보안**: Electron `execute-system-action`은 정의된 11종의 허용 액션(`defender-*` 10종 및 `system-get-processes`)만 실행합니다. Electron `save-file` 및 Tauri `save_file`은 `path.basename` / `file_name`으로 파일명 경로 이탈을 차단하고 `.json` 제외 텍스트(`.ps1`/`.txt`)에만 UTF-8 BOM을 안전하게 부여합니다.
+3. **IPC 액션 허용 목록 & 파일 저장 보안**: Electron `execute-system-action`은 정의된 18종의 허용 액션(`defender-*` 17종 및 `system-get-processes`)만 실행하며, `defender-set-preference`와 `defender-manage-cfa-list`는 허용된 키·열거형·IPv4/IPv6/CIDR 값만 수락합니다. Electron `save-file` 및 Tauri `save_file`은 `path.basename` / `file_name`으로 파일명 경로 이탈을 차단하고 `.json` 제외 텍스트(`.ps1`/`.txt`)에만 UTF-8 BOM을 안전하게 부여합니다.
 4. **개인정보 보호**: 코드베이스 및 버전 관리 내역에 개인 이메일 및 비밀키가 포함되지 않도록 `.gitignore`와 로컬 푸시 검증 스크립트로 차단합니다.
 
 ---

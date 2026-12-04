@@ -2,7 +2,48 @@ export type Language = 'KO' | 'EN';
 export type ThemeMode = 'dark' | 'light';
 export type ExclusionCategory = 'path' | 'extension' | 'process';
 export type InputMode = 'auto' | ExclusionCategory;
-export type ActiveView = 'exclusions' | 'presets' | 'powershell' | 'activity';
+export type ActiveView = 'exclusions' | 'security' | 'presets' | 'powershell' | 'activity';
+
+export type MapsReportingLevel = 'Disabled' | 'Basic' | 'Advanced';
+export type SampleConsentLevel = 'AlwaysPrompt' | 'SendSafeSamples' | 'NeverSend' | 'SendAllSamples';
+export type CloudBlockLevelType = 'Default' | 'High' | 'HighPlus' | 'ZeroTolerance';
+export type GuardFeatureState = 'Disabled' | 'Enabled' | 'AuditMode';
+
+export interface ThreatDetectionItem {
+  id: string;
+  name: string;
+  severity?: string;
+  time?: string;
+  resources?: string[];
+  actionSuccess?: boolean;
+}
+
+export interface DefenderSecurityConfig {
+  status: DefenderStatus;
+  disableBehaviorMonitoringPref?: boolean;
+  disableIOAVProtectionPref?: boolean;
+  mapsReporting: MapsReportingLevel;
+  submitSamplesConsent: SampleConsentLevel;
+  disableBlockAtFirstSeen: boolean;
+  cloudBlockLevel: CloudBlockLevelType;
+  notificationsSuppressed: boolean;
+  controlledFolderAccess: GuardFeatureState;
+  protectedFolders: string[];
+  allowedApps: string[];
+  puaProtection: GuardFeatureState;
+  networkProtection: GuardFeatureState;
+  scanAvgCpuLoadFactor: number;
+  disableArchiveScanning: boolean;
+  disableScriptScanning: boolean;
+  disableRemovableDriveScanning: boolean;
+  disableScanningMappedNetworkDrives: boolean;
+  disableEmailScanning: boolean;
+  exclusionIpAddresses: string[];
+  signatureLastUpdated?: string;
+  quickScanEndTime?: string;
+  fullScanEndTime?: string;
+  recentThreats: ThreatDetectionItem[];
+}
 
 export interface DefenderExclusions {
   paths: string[];
@@ -44,7 +85,10 @@ export interface ActivityLogItem {
     | 'export'
     | 'preset'
     | 'defender_start'
-    | 'defender_stop';
+    | 'defender_stop'
+    | 'security_update'
+    | 'scan'
+    | 'signature_update';
   summary: string;
   detail?: string;
   status: 'success' | 'error';

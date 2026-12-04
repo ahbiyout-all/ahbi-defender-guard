@@ -7,6 +7,7 @@ import { ExclusionsWorkspace } from '@/components/ExclusionsWorkspace';
 import { PresetsWorkspace } from '@/components/PresetsWorkspace';
 import { PowerShellWorkspace } from '@/components/PowerShellWorkspace';
 import { ActivityWorkspace } from '@/components/ActivityWorkspace';
+import { DefenderControlWorkspace } from '@/components/DefenderControlWorkspace';
 import { UpdateModal } from '@/components/UpdateModal';
 import { DefenderControlModal } from '@/components/DefenderControlModal';
 import {
@@ -301,6 +302,7 @@ const App: React.FC = () => {
 
   const navItems: { id: ActiveView; label: { KO: string; EN: string } }[] = [
     { id: 'exclusions', label: { KO: '예외 관리', EN: 'Exclusions' } },
+    { id: 'security', label: { KO: '보안 제어', EN: 'Security' } },
     { id: 'presets', label: { KO: '추천 프리셋', EN: 'Presets' } },
     { id: 'powershell', label: { KO: '스크립트 / 백업', EN: 'PowerShell' } },
     { id: 'activity', label: { KO: '작업 기록', EN: 'Activity' } }
@@ -524,6 +526,7 @@ const App: React.FC = () => {
 
         {/* Active View */}
         {activeView === 'exclusions' && <ExclusionsWorkspace onRefresh={() => fetchExclusions(false)} />}
+        {activeView === 'security' && <DefenderControlWorkspace />}
         {activeView === 'presets' && <PresetsWorkspace onRefresh={() => fetchExclusions(false)} />}
         {activeView === 'powershell' && (
           <PowerShellWorkspace onImportClick={() => fileInputRef.current?.click()} />

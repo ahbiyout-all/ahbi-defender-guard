@@ -305,6 +305,13 @@ ipcMain.handle('execute-system-action', async (_event, { action, payload }) => {
     'defender-stop-protection',
     'defender-start-protection',
     'defender-open-security',
+    'defender-get-security-config',
+    'defender-set-preference',
+    'defender-set-notification-policy',
+    'defender-manage-cfa-list',
+    'defender-run-scan',
+    'defender-update-signatures',
+    'defender-clear-threat-history',
     'system-get-processes'
   ]);
 
