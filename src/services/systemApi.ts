@@ -44,15 +44,46 @@ function saveStoredExclusions(data: DefenderExclusions): void {
   safeStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
+const MOCK_STATUS_KEY = 'mock_defender_status';
+
 function getWebDefenderStatus(): DefenderStatus {
+  const raw = safeStorage.getItem(MOCK_STATUS_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          realTimeProtectionEnabled: Boolean(parsed.realTimeProtectionEnabled),
+          antivirusEnabled: parsed.antivirusEnabled !== undefined ? Boolean(parsed.antivirusEnabled) : true,
+          tamperProtected: Boolean(parsed.tamperProtected),
+          behaviorMonitorEnabled: parsed.behaviorMonitorEnabled !== undefined ? Boolean(parsed.behaviorMonitorEnabled) : true,
+          ioavProtectionEnabled: parsed.ioavProtectionEnabled !== undefined ? Boolean(parsed.ioavProtectionEnabled) : true,
+          serviceStatus: String(parsed.serviceStatus || 'Running'),
+          engineVersion: String(parsed.engineVersion || '1.1.24090.11'),
+          signatureVersion: String(parsed.signatureVersion || '1.419.512.0'),
+          lastSynced: new Date().toLocaleTimeString([], { hour12: false })
+        };
+      }
+    } catch {
+      // fallback to defaults
+    }
+  }
+
   return {
     realTimeProtectionEnabled: true,
     antivirusEnabled: true,
-    tamperProtected: true,
+    tamperProtected: false,
+    behaviorMonitorEnabled: true,
+    ioavProtectionEnabled: true,
+    serviceStatus: 'Running',
     engineVersion: '1.1.24090.11',
     signatureVersion: '1.419.512.0',
-    lastSynced: new Date().toLocaleTimeString()
+    lastSynced: new Date().toLocaleTimeString([], { hour12: false })
   };
+}
+
+function saveWebDefenderStatus(status: DefenderStatus): void {
+  safeStorage.setItem(MOCK_STATUS_KEY, JSON.stringify(status));
 }
 
 function getWebSampleProcesses(): RunningProcessItem[] {
@@ -171,6 +202,38 @@ export const systemApi = {
       if (action === 'defender-clear-all') {
         saveStoredExclusions({ paths: [], extensions: [], processes: [] });
         return { success: true, output: 'All exclusions cleared' };
+      }
+
+      if (action === 'defender-stop-protection') {
+        const current = getWebDefenderStatus();
+        const includeExtra = Boolean(payload?.includeExtra);
+        const updated: DefenderStatus = {
+          ...current,
+          realTimeProtectionEnabled: false,
+          behaviorMonitorEnabled: includeExtra ? false : current.behaviorMonitorEnabled,
+          ioavProtectionEnabled: includeExtra ? false : current.ioavProtectionEnabled,
+          lastSynced: new Date().toLocaleTimeString([], { hour12: false })
+        };
+        saveWebDefenderStatus(updated);
+        return { success: true, output: JSON.stringify(updated) };
+      }
+
+      if (action === 'defender-start-protection') {
+        const current = getWebDefenderStatus();
+        const includeExtra = Boolean(payload?.includeExtra);
+        const updated: DefenderStatus = {
+          ...current,
+          realTimeProtectionEnabled: true,
+          behaviorMonitorEnabled: includeExtra ? true : current.behaviorMonitorEnabled,
+          ioavProtectionEnabled: includeExtra ? true : current.ioavProtectionEnabled,
+          lastSynced: new Date().toLocaleTimeString([], { hour12: false })
+        };
+        saveWebDefenderStatus(updated);
+        return { success: true, output: JSON.stringify(updated) };
+      }
+
+      if (action === 'defender-open-security') {
+        return { success: false, error: 'Windows Security settings shortcut is only available on Windows desktop.' };
       }
 
       if (action === 'system-get-processes') {
@@ -435,6 +498,86 @@ export const systemApi = {
         error: err?.message || 'Failed to parse running process list.'
       };
     }
+  },
+
+  normalizeDefenderStatus: (raw: any): DefenderStatus | null => {
+    if (!raw || typeof raw !== 'object' || Object.keys(raw).length === 0) return null;
+    return {
+      realTimeProtectionEnabled: Boolean(raw.realTimeProtectionEnabled),
+      antivirusEnabled: raw.antivirusEnabled !== undefined ? Boolean(raw.antivirusEnabled) : true,
+      tamperProtected: Boolean(raw.tamperProtected),
+      behaviorMonitorEnabled:
+        raw.behaviorMonitorEnabled !== undefined ? Boolean(raw.behaviorMonitorEnabled) : undefined,
+      ioavProtectionEnabled:
+        raw.ioavProtectionEnabled !== undefined ? Boolean(raw.ioavProtectionEnabled) : undefined,
+      serviceStatus: typeof raw.serviceStatus === 'string' && raw.serviceStatus ? raw.serviceStatus : undefined,
+      engineVersion: String(raw.engineVersion || ''),
+      signatureVersion: String(raw.signatureVersion || ''),
+      lastSynced: new Date().toLocaleTimeString([], { hour12: false })
+    };
+  },
+
+  refreshDefenderStatus: async (): Promise<DefenderStatus | null> => {
+    const res = await systemApi.executeSystemAction('defender-get-status');
+    if (!res.success || !res.output) return null;
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    return systemApi.normalizeDefenderStatus(parsed);
+  },
+
+  setDefenderProtection: async (
+    enable: boolean,
+    includeExtra = true
+  ): Promise<{
+    success: boolean;
+    status?: DefenderStatus;
+    blockedByTamper?: boolean;
+    error?: string;
+  }> => {
+    const action = enable ? 'defender-start-protection' : 'defender-stop-protection';
+    const res = await systemApi.executeSystemAction(action, { includeExtra });
+
+    if (!res.success) {
+      const errMsg = res.error || res.output?.replace(/^::ERROR::/, '') || 'Operation failed.';
+      const latest = await systemApi.refreshDefenderStatus().catch(() => null);
+      return {
+        success: false,
+        status: latest || undefined,
+        blockedByTamper: Boolean(latest?.tamperProtected),
+        error: errMsg
+      };
+    }
+
+    const parsed = systemApi.extractJsonFromOutput<any>(res.output);
+    const status = systemApi.normalizeDefenderStatus(parsed) || (await systemApi.refreshDefenderStatus()) || undefined;
+
+    if (!enable && status && status.realTimeProtectionEnabled) {
+      return {
+        success: false,
+        status,
+        blockedByTamper: status.tamperProtected
+      };
+    }
+
+    if (enable && status && !status.realTimeProtectionEnabled) {
+      return {
+        success: false,
+        status,
+        blockedByTamper: status.tamperProtected
+      };
+    }
+
+    return {
+      success: true,
+      status
+    };
+  },
+
+  openWindowsSecuritySettings: async (): Promise<{ success: boolean; error?: string }> => {
+    const res = await systemApi.executeSystemAction('defender-open-security');
+    return {
+      success: res.success,
+      error: res.error || res.output?.replace(/^::ERROR::/, '')
+    };
   },
 
   getRuntimeAppVersion: async (): Promise<string | null> => {

@@ -31,11 +31,15 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
       return `
         try {
           $st = Get-MpComputerStatus -ErrorAction Stop
+          $svc = Get-Service -Name WinDefend -ErrorAction SilentlyContinue
           if ($st) {
             $res = @{
               realTimeProtectionEnabled = [bool]$st.RealTimeProtectionEnabled
               antivirusEnabled = [bool]$st.AntivirusEnabled
               tamperProtected = [bool]$st.IsTamperProtected
+              behaviorMonitorEnabled = [bool]$st.BehaviorMonitorEnabled
+              ioavProtectionEnabled = [bool]$st.IoavProtectionEnabled
+              serviceStatus = if ($svc) { [string]$svc.Status } else { '' }
               engineVersion = [string]$st.AMEngineVersion
               signatureVersion = [string]$st.AntivirusSignatureVersion
             }
@@ -146,6 +150,57 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
           ConvertTo-Json -InputObject @($procs) -Compress
         }
       `);
+
+    case 'defender-stop-protection': {
+      const includeExtra = Boolean(payload?.includeExtra);
+      const extraFlags = includeExtra
+        ? ' -DisableBehaviorMonitoring $true -DisableIOAVProtection $true'
+        : '';
+      return wrapTryCatch(`
+        Set-MpPreference -DisableRealtimeMonitoring $true${extraFlags} -ErrorAction Stop
+        Start-Sleep -Milliseconds 350
+        $st = Get-MpComputerStatus -ErrorAction Stop
+        $svc = Get-Service -Name WinDefend -ErrorAction SilentlyContinue
+        $res = @{
+          realTimeProtectionEnabled = [bool]$st.RealTimeProtectionEnabled
+          antivirusEnabled = [bool]$st.AntivirusEnabled
+          tamperProtected = [bool]$st.IsTamperProtected
+          behaviorMonitorEnabled = [bool]$st.BehaviorMonitorEnabled
+          ioavProtectionEnabled = [bool]$st.IoavProtectionEnabled
+          serviceStatus = if ($svc) { [string]$svc.Status } else { '' }
+          engineVersion = [string]$st.AMEngineVersion
+          signatureVersion = [string]$st.AntivirusSignatureVersion
+        }
+        ConvertTo-Json $res -Compress
+      `);
+    }
+
+    case 'defender-start-protection': {
+      const includeExtra = Boolean(payload?.includeExtra);
+      const extraFlags = includeExtra
+        ? ' -DisableBehaviorMonitoring $false -DisableIOAVProtection $false'
+        : '';
+      return wrapTryCatch(`
+        Set-MpPreference -DisableRealtimeMonitoring $false${extraFlags} -ErrorAction Stop
+        Start-Sleep -Milliseconds 350
+        $st = Get-MpComputerStatus -ErrorAction Stop
+        $svc = Get-Service -Name WinDefend -ErrorAction SilentlyContinue
+        $res = @{
+          realTimeProtectionEnabled = [bool]$st.RealTimeProtectionEnabled
+          antivirusEnabled = [bool]$st.AntivirusEnabled
+          tamperProtected = [bool]$st.IsTamperProtected
+          behaviorMonitorEnabled = [bool]$st.BehaviorMonitorEnabled
+          ioavProtectionEnabled = [bool]$st.IoavProtectionEnabled
+          serviceStatus = if ($svc) { [string]$svc.Status } else { '' }
+          engineVersion = [string]$st.AMEngineVersion
+          signatureVersion = [string]$st.AntivirusSignatureVersion
+        }
+        ConvertTo-Json $res -Compress
+      `);
+    }
+
+    case 'defender-open-security':
+      return wrapTryCatch(`Start-Process "windowsdefender://threatsettings" -ErrorAction Stop`);
 
     default:
       return '';

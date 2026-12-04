@@ -1,3 +1,20 @@
+# 🛠 AhBi Defender Guard v1.3.0 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.3.0 (Windows Defender 실시간 보호 중지 및 시작 제어 모달 추가)
+- **배포일**: 2026년 12월 4일
+- **구분**: 마이너(MINOR)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. Windows Defender 중지 및 시작 제어 모달 (`DefenderControlModal.tsx`) 신설
+- 상단 워크스페이스 툴바에 **디펜더 중지/시작**(`Defender Control`) 버튼을 추가하여 별도 제어 모달에서 Microsoft Defender 상태를 확인하고 즉시 중지하거나 다시 시작할 수 있습니다.
+- **실시간 상태 및 변조 방지(Tamper Protection) 진단**: `Get-MpComputerStatus` 및 `WinDefend` 서비스를 조회해 실시간 보호(`RealTimeProtection`), 동작 모니터링(`BehaviorMonitor`), 다운로드·파일 검사(`IOAVProtection`), 변조 방지(`TamperProtection`) 상태를 한눈에 표시합니다.
+- **중지/시작 후 실제 반영 검증 & Windows 보안 연동**: `Set-MpPreference` 실행 직후 실제 보호 상태 전환 여부를 재검증해 변조 방지(Tamper Protection)에 의한 차단을 정확히 감지·안내하며, **Windows 보안 설정 열기**(`windowsdefender://threatsettings`) 버튼으로 변조 방지 설정 화면으로 즉시 이동할 수 있습니다.
+- **작업 기록(Activity History) 및 브라우저 미리보기 연동**: 디펜더 중지(`defender_stop`)·시작(`defender_start`) 이력을 타임라인에 기록하며 웹 미리보기 모드에서도 보호 상태 전환 시뮬레이션을 지원합니다.
+
+---
+
 # 🛠 AhBi Defender Guard v1.2.1 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요

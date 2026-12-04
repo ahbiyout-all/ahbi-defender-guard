@@ -21,6 +21,9 @@ export interface DefenderStatus {
   realTimeProtectionEnabled: boolean;
   antivirusEnabled: boolean;
   tamperProtected: boolean;
+  behaviorMonitorEnabled?: boolean;
+  ioavProtectionEnabled?: boolean;
+  serviceStatus?: string;
   engineVersion: string;
   signatureVersion: string;
   lastSynced: string;
@@ -29,7 +32,18 @@ export interface DefenderStatus {
 export interface ActivityLogItem {
   id: string;
   timestamp: string;
-  action: 'add' | 'bulk_add' | 'remove' | 'bulk_remove' | 'clear_all' | 'sync' | 'import' | 'export' | 'preset';
+  action:
+    | 'add'
+    | 'bulk_add'
+    | 'remove'
+    | 'bulk_remove'
+    | 'clear_all'
+    | 'sync'
+    | 'import'
+    | 'export'
+    | 'preset'
+    | 'defender_start'
+    | 'defender_stop';
   summary: string;
   detail?: string;
   status: 'success' | 'error';

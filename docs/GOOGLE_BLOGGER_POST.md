@@ -7,7 +7,7 @@
 ## [작성 모드 (서식 있는 텍스트)]
 
 ### 1. 제목
-[Windows PC 유틸리티] AhBi Defender Guard v1.2.1 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (실행 프로세스 조회 · 설치형/포터블)
+[Windows PC 유틸리티] AhBi Defender Guard v1.3.0 - 윈도우 디펜더 예외 통합 관리 · 실시간 보호 중지/시작 제어 (설치형/포터블)
 
 ### 2. 본문
 **AhBi Defender Guard**는 Windows 10 및 Windows 11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙을 빠르고 정확하게 등록·관리·백업할 수 있는 **Windows PC 전용** 데스크톱 유틸리티입니다.
@@ -15,15 +15,16 @@
 개발 도구, 빌드 캐시, 가상 머신(WSL2/Docker), 대용량 프로젝트 폴더 등을 매번 Windows 보안 설정 화면에서 하나씩 추가하는 번거로움을 줄이고, 여러 줄 입력 자동 분류와 추천 프리셋, PowerShell 복원 스크립트(.ps1) 및 백업 내보내기/가져오기 기능을 하나의 화면에서 제공합니다.
 
 - **자동 분류 일괄 등록 & 실행 프로세스 불러오기**: 경로(`C:\...`, `%USERPROFILE%\...`), 확장자(`.pdb`, `*.log`), 프로세스(`node.exe`)를 자동 판별해 등록하며, 현재 실행 중인 Windows 프로세스 목록을 조회·검색·다중 선택해 바로 추가할 수 있습니다. (`Ctrl+Enter` / `Cmd+Enter` 단축키 지원)
+- **Windows Defender 중지 및 시작 제어 모달**: 실시간 보호·동작 모니터링·IOAV 다운로드 검사·변조 방지(Tamper Protection) 상태를 실시간 확인하고 Defender 보호를 일시 중지/재개할 수 있으며, 변조 방지로 차단될 경우 Windows 보안 설정 바로가기 안내를 제공합니다.
 - **개발 워크로드 원클릭 프리셋**: Node.js/Web, Visual Studio/.NET/C++, VS Code & JetBrains, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋 지원
 - **검색·필터링·일괄 관리**: 키워드 실시간 검색, 유형별 탭 필터, 다중 선택 삭제 및 안전 확인 후 전체 초기화 제공
 - **가져오기 / 내보내기 & PowerShell 복원 스크립트**: `.txt`, `.json` 파일 백업·복원 및 `Add-MpPreference` 복구 스크립트 생성
 - **설치형(NSIS) 및 무설치 포터블(Portable) 동시 지원**: Electron(언팩 설치형 + 포터블)과 Tauri v2(초경량 설치형 + 포터블)를 선택해 사용할 수 있으며 `/S` 무인 설치 및 Windows 방화벽 규칙 자동 등록을 지원
 
 ### 3. 업데이트
-- **네이티브 파일 저장 다이얼로그 & JSON 내보내기 안정화**: Electron/Tauri 환경에서 `.ps1`, `.txt`, `.json` 백업 시 OS 기본 저장 창으로 원하는 경로에 바로 저장할 수 있으며, `.json` 파일에 불필요한 UTF-8 BOM이 섞이지 않도록 수정했습니다.
-- **포터블 자동 업데이트 매칭 & 오류 진단 보강**: 포터블 버전 실행 시 `*Portable*.exe` 업데이트 자산을 우선 안내하고, PowerShell `chcp 65001` UTF-8 고정 및 `::ERROR::` 오류 원인 전파를 개선했습니다.
-- **업그레이드 방화벽 규칙 정리 & 프로세스 피커 안정화**: 덮어쓰기 설치 시 구버전(`v1.x.x`) 방화벽 규칙이 남지 않도록 자동 정리하고, 현재 실행 중인 프로세스 조회 시 `.exe` 접미사 처리와 접근성을 보완했습니다.
+- **Windows Defender 중지 및 시작 모달 신설**: 상단 툴바의 **디펜더 중지/시작** 버튼으로 전용 제어 창을 열어 실시간 보호, 동작 모니터링, IOAV 검사 상태를 확인하고 원클릭으로 보호를 일시 중지하거나 다시 시작할 수 있습니다.
+- **변조 방지(Tamper Protection) 감지 및 상태 재검증**: 중지·시작 명령 후 `Get-MpComputerStatus`로 실제 반영 여부를 즉시 검증하며, Windows 변조 방지가 켜져 있을 경우 원인 안내 및 **Windows 보안 설정 열기** 버튼을 제공합니다.
+- **작업 이력 연동 및 4종 릴리스 자산 지원**: 디펜더 중지/시작 이력이 작업 기록 탭에 기록되며 Electron·Tauri 설치형/포터블 4종 실행 파일을 계속 제공합니다.
 
 ### 4. 앱 그림
 > ※ 블로거 작성 화면에서 실행 화면 캡처 이미지를 아래 위치에 삽입해 주세요.  
@@ -33,14 +34,14 @@
 
 ### 5. 다운로드
 - **공식 GitHub 릴리스 다운로드**: https://github.com/AhBiYout-all/ahbi-defender-guard/releases/latest
-  - `AhBi-Defender-Guard-Setup-1.2.1.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Portable-1.2.1.exe` (Electron · 무설치 포터블 단일 실행 파일)
-  - `AhBi-Defender-Guard-Tauri-Setup-1.2.1.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Tauri-Portable-1.2.1.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
-- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.2.1.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
+  - `AhBi-Defender-Guard-Setup-1.3.0.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Portable-1.3.0.exe` (Electron · 무설치 포터블 단일 실행 파일)
+  - `AhBi-Defender-Guard-Tauri-Setup-1.3.0.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Tauri-Portable-1.3.0.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
+- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.3.0.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
 
 ### 6. 버전정보
-- **현재 버전**: v1.2.1 (SemVer 2.0.0 패치 릴리스)
+- **현재 버전**: v1.3.0 (SemVer 2.0.0 마이너 릴리스)
 - **배포일**: 2026년 12월 4일
 - **버전 관리 체계**: `MAJOR.MINOR.PATCH` 3단계 유의적 버전 관리
 
@@ -58,6 +59,8 @@
 - **공식 구글 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
 
 ### 9. 전체 업데이트
+- **v1.3.0**
+  - 상단 툴바 **디펜더 중지/시작**(`DefenderControlModal`) 제어 모달 신설 (실시간 보호·동작 모니터링·IOAV·변조 방지 상태 조회, 보호 일시 중지/재개, Windows 보안 설정 바로가기 및 작업 기록 연동)
 - **v1.2.1**
   - 데스크톱(Electron/Tauri) 네이티브 저장 다이얼로그 연동, `.json` 내보내기 BOM 제거, Electron `::ERROR::` 오류 전파 및 `save-file` 경로 보안 강화
   - 포터블 런타임(`*Portable*.exe`) 자동 업데이트 우선 매칭, 인스톨러 덮어쓰기 시 구버전(`v1.x.x`) 방화벽 규칙 정리 및 실행 프로세스 조회 `.exe` 정규화·접근성 개선
@@ -90,11 +93,11 @@
 
 ```html
 <!-- 1. 제목 (블로거 제목란에 입력) -->
-<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.2.1 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (실행 프로세스 조회 · 설치형/포터블) -->
+<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.3.0 - 윈도우 디펜더 예외 통합 관리 · 실시간 보호 중지/시작 제어 (설치형/포터블) -->
 
 <div style="font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; line-height: 1.75; color: #1e293b; max-width: 820px; margin: 0 auto;">
   <h1 style="font-size: 24px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #059669; padding-bottom: 10px;">
-    [Windows PC 유틸리티] AhBi Defender Guard v1.2.1 - 윈도우 디펜더 경로·확장자·프로세스 예외 통합 관리자 (실행 프로세스 조회 · 설치형/포터블)
+    [Windows PC 유틸리티] AhBi Defender Guard v1.3.0 - 윈도우 디펜더 예외 통합 관리 · 실시간 보호 중지/시작 제어 (설치형/포터블)
   </h1>
 
   <!-- 2. 본문 -->
@@ -106,6 +109,7 @@
   </p>
   <ul style="padding-left: 20px;">
     <li><strong>자동 분류 등록 &amp; 실행 프로세스 조회</strong>: 경로, 확장자(<code>.pdb</code>, <code>*.log</code>), 프로세스(<code>node.exe</code>) 자동 판별 등록 및 현재 실행 중인 프로세스 목록 검색·다중 선택 추가 지원 (<code>Ctrl+Enter</code>)</li>
+    <li><strong>Windows Defender 중지/시작 제어 모달</strong>: 실시간 보호·동작 모니터링·IOAV 다운로드 검사·변조 방지(Tamper Protection) 상태 확인 및 보호 일시 중지/재개 제어</li>
     <li><strong>개발 워크로드 원클릭 프리셋</strong>: Node.js/Web, Visual Studio/.NET/C++, VS Code &amp; JetBrains, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋 제공</li>
     <li><strong>검색·필터링·일괄 관리</strong>: 키워드 검색, 유형별 필터링, 다중 선택 삭제 및 안전 확인 후 전체 초기화 지원</li>
     <li><strong>백업 및 PowerShell 복원 스크립트</strong>: <code>.txt</code> / <code>.json</code> 내보내기·가져오기 및 <code>Add-MpPreference</code> <code>.ps1</code> 스크립트 생성</li>
@@ -113,18 +117,18 @@
   </ul>
 
   <!-- 3. 업데이트 -->
-  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.2.1)</h2>
+  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.3.0)</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>네이티브 저장 창 연동 &amp; JSON 호환성 수정</strong>: 데스크톱 환경에서 <code>.ps1</code>·<code>.txt</code>·<code>.json</code> 내보내기 시 OS 저장 위치 선택 창을 지원하며, <code>.json</code> 백업 파일에 불필요한 BOM이 포함되지 않도록 수정했습니다.</li>
-    <li><strong>포터블 자동 업데이트 매칭 &amp; 오류 진단 강화</strong>: 포터블 실행 파일 사용 시 <code>*Portable*.exe</code> 업데이트 자산을 우선 안내하고, PowerShell UTF-8 고정 및 Electron <code>::ERROR::</code> 오류 메시지 전파를 개선했습니다.</li>
-    <li><strong>업그레이드 방화벽 규칙 정리</strong>: 인스톨러 덮어쓰기 설치 및 제거 시 이전 버전(<code>v1.x.x</code>) 방화벽 규칙이 남지 않도록 일괄 정리합니다.</li>
+    <li><strong>Windows Defender 중지 및 시작 제어 모달 신설</strong>: 툴바의 <code>디펜더 중지/시작</code> 버튼을 통해 실시간 보호, 동작 모니터링, 다운로드(IOAV) 검사 상태를 확인하고 즉시 중지하거나 다시 시작할 수 있습니다.</li>
+    <li><strong>변조 방지(Tamper Protection) 감지 및 실행 결과 재검증</strong>: 상태 전환 직후 <code>Get-MpComputerStatus</code>로 실제 반영 여부를 검증하며, 변조 방지로 차단될 경우 원인 안내와 <code>Windows 보안 설정 열기</code> 버튼을 제공합니다.</li>
+    <li><strong>작업 이력 기록 연동</strong>: 디펜더 보호 중지·시작 내역이 작업 기록 타임라인에 자동 저장됩니다.</li>
   </ul>
 
   <!-- 4. 앱 그림 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🖼️ 앱 실행 화면</h2>
   <div style="border: 1px dashed #94a3b8; border-radius: 8px; padding: 24px; text-align: center; background-color: #f8fafc; color: #475569; margin: 12px 0;">
     <p style="margin: 0; font-weight: 600;">[여기에 AhBi Defender Guard 실행 스크린샷 이미지를 삽입하세요]</p>
-    <p style="margin: 6px 0 0; font-size: 13px;">다크/라이트 테마 · 한/영 전환 · 예외 자동 분류 등록 · 프리셋 · PowerShell 스크립트 화면</p>
+    <p style="margin: 6px 0 0; font-size: 13px;">다크/라이트 테마 · 한/영 전환 · 디펜더 중지/시작 제어 · 예외 자동 분류 · 프리셋 화면</p>
   </div>
 
   <!-- 5. 다운로드 -->
@@ -137,18 +141,18 @@
       </a>
     </p>
     <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
-      <li><code>AhBi-Defender-Guard-Setup-1.2.1.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Portable-1.2.1.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.2.1.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.2.1.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
-      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.2.1.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
+      <li><code>AhBi-Defender-Guard-Setup-1.3.0.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Portable-1.3.0.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.3.0.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.3.0.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
+      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.3.0.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
     </ul>
   </div>
 
   <!-- 6. 버전정보 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🏷️ 버전 정보</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>최신 버전</strong>: v1.2.1 (SemVer 2.0.0 · PATCH)</li>
+    <li><strong>최신 버전</strong>: v1.3.0 (SemVer 2.0.0 · MINOR)</li>
     <li><strong>배포일</strong>: 2026년 12월 4일</li>
     <li><strong>버전 체계</strong>: MAJOR.MINOR.PATCH 3단계 유의적 버전 관리 적용</li>
   </ul>
@@ -175,6 +179,11 @@
   <!-- 9. 전체 업데이트 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">📝 전체 업데이트 내역 (기능 개선)</h2>
   <div style="border-left: 3px solid #cbd5e1; padding-left: 14px;">
+    <p style="margin: 8px 0 4px;"><strong>v1.3.0</strong></p>
+    <ul style="margin: 0 0 12px; padding-left: 18px;">
+      <li>상단 툴바 <code>디펜더 중지/시작</code> 제어 모달(<code>DefenderControlModal</code>) 추가 (실시간 보호·동작 모니터링·IOAV·변조 방지 상태 조회, 보호 일시 중지/재개 및 Windows 보안 설정 바로가기)</li>
+    </ul>
+
     <p style="margin: 8px 0 4px;"><strong>v1.2.1</strong></p>
     <ul style="margin: 0 0 12px; padding-left: 18px;">
       <li>데스크톱 네이티브 저장 다이얼로그 연동, <code>.json</code> 백업 BOM 제거, Electron <code>::ERROR::</code> 오류 전파 및 파일 경로 이탈 방어 강화</li>

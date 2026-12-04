@@ -1,7 +1,7 @@
 {
   "productName": "AhBi-Defender-Guard",
   "mainBinaryName": "AhBi-Defender-Guard",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "identifier": "com.ahbiyout.defender.guard",
   "build": {
     "beforeDevCommand": "npm run dev",

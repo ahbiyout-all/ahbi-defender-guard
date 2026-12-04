@@ -6,14 +6,15 @@
 
 ## [작성 모드 (서식 있는 텍스트)]
 
-# 🛡️ AhBi Defender Guard (v1.2.1)
+# 🛡️ AhBi Defender Guard (v1.3.0)
 
-**AhBi Defender Guard**는 Windows 10/11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙을 안전하고 일관되게 관리하기 위한 **Windows PC 전용** 데스크톱 유틸리티입니다.
+**AhBi Defender Guard**는 Windows 10/11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙과 실시간 보호 상태를 안전하고 일관되게 관리하기 위한 **Windows PC 전용** 데스크톱 유틸리티입니다.
 
 > **플랫폼 안내**: Microsoft Defender(`MpPreference`)는 Windows 전용 정책이므로 Android(APK) 및 iOS 환경은 지원하지 않습니다.
 
 ## ✨ 주요 기능
 - **자동 분류 일괄 등록**: 경로, 확장자(`.ext` / `*.ext`), 프로세스(`*.exe`)를 자동 판별하고 대소문자 구분 없이 중복을 제거해 등록합니다. (`Ctrl+Enter` / `Cmd+Enter`)
+- **Windows Defender 중지 및 시작 모달**: 실시간 보호, 동작 모니터링, IOAV 다운로드 검사 및 변조 방지(Tamper Protection) 상태를 확인하고 원클릭으로 보호를 일시 중지하거나 재개할 수 있습니다.
 - **환경 변수 삽입 & 실행 프로세스 불러오기**: `%USERPROFILE%\`, `%LOCALAPPDATA%\`, `%ProgramFiles%\` 프리픽스, 폴더·파일·실행 파일 탐색 및 **현재 실행 중인 Windows 프로세스 조회·다중 선택**을 지원합니다.
 - **개발 및 가상화 프리셋**: Node.js/Web, Visual Studio/.NET/C++, VS Code/JetBrains, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋 원클릭 적용
 - **백업 및 PowerShell 복구**: `.txt`, `.json` 예외 목록 내보내기/가져오기 및 `Add-MpPreference` 기반 `.ps1` 복구 스크립트 생성
@@ -49,10 +50,10 @@
 
 ```html
 <section>
-  <h1>🛡️ AhBi Defender Guard (v1.2.1)</h1>
+  <h1>🛡️ AhBi Defender Guard (v1.3.0)</h1>
   <p>
     <strong>AhBi Defender Guard</strong>는 Windows 10/11 환경에서 Microsoft Defender 바이러스 백신의
-    <strong>경로(Path)</strong>, <strong>확장자(Extension)</strong>, <strong>프로세스(Process)</strong> 검사 예외 규칙을
+    <strong>경로(Path)</strong>, <strong>확장자(Extension)</strong>, <strong>프로세스(Process)</strong> 검사 예외 규칙과 실시간 보호 상태를
     안전하게 관리하는 <strong>Windows PC 전용</strong> 데스크톱 애플리케이션입니다.
   </p>
   <blockquote>
@@ -62,6 +63,7 @@
   <h2>✨ 주요 기능</h2>
   <ul>
     <li><strong>통합 자동 분류 등록</strong>: 여러 줄 입력 시 경로·확장자·프로세스를 자동 판별하고 중복 없이 등록합니다. (<code>Ctrl+Enter</code>)</li>
+    <li><strong>Windows Defender 중지/시작 제어 모달</strong>: 실시간 보호·동작 모니터링·IOAV 검사·변조 방지 상태 조회 및 일시 중지/재개 제어 지원</li>
     <li><strong>환경 변수, 파일 탐색 &amp; 실행 프로세스 조회</strong>: <code>%USERPROFILE%\</code>, <code>%LOCALAPPDATA%\</code>, <code>%ProgramFiles%\</code> 프리픽스, 파일·폴더 선택 및 현재 실행 중인 프로세스 목록 조회·다중 선택 지원</li>
     <li><strong>원클릭 개발/가상화 프리셋</strong>: Node.js, .NET/C++, IDE, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋 적용</li>
     <li><strong>백업 및 PowerShell 복원</strong>: <code>.txt</code> / <code>.json</code> 내보내기·가져오기 및 <code>Add-MpPreference</code> <code>.ps1</code> 스크립트 생성</li>

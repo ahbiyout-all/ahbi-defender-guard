@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Moon, RefreshCw, ShieldAlert, Sun, Upload } from 'lucide-react';
+import { Download, Moon, RefreshCw, ShieldAlert, ShieldCheck, ShieldOff, Sun, Upload } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { systemApi } from '@/services/systemApi';
 import { formatExclusionTxt, parseExclusionTxt } from '@/utils/exclusionClassifier';
@@ -8,6 +8,7 @@ import { PresetsWorkspace } from '@/components/PresetsWorkspace';
 import { PowerShellWorkspace } from '@/components/PowerShellWorkspace';
 import { ActivityWorkspace } from '@/components/ActivityWorkspace';
 import { UpdateModal } from '@/components/UpdateModal';
+import { DefenderControlModal } from '@/components/DefenderControlModal';
 import {
   APP_VERSION,
   checkForUpdates,
@@ -16,7 +17,7 @@ import {
   setSkippedVersion,
   UpdateCheckResult
 } from '@/services/updaterService';
-import { ActiveView, DefenderExclusions, DefenderStatus } from '@/types';
+import { ActiveView, DefenderExclusions } from '@/types';
 
 const ensureArray = (val: unknown): string[] => {
   if (!val) return [];
@@ -54,6 +55,7 @@ const App: React.FC = () => {
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [defenderControlOpen, setDefenderControlOpen] = useState(false);
 
   // Sync dark class on <html>
   useEffect(() => {
@@ -109,15 +111,8 @@ const App: React.FC = () => {
 
         if (statusRes.success && statusRes.output) {
           const st = systemApi.extractJsonFromOutput<any>(statusRes.output);
-          if (st && typeof st === 'object') {
-            const statusObj: DefenderStatus = {
-              realTimeProtectionEnabled: Boolean(st.realTimeProtectionEnabled),
-              antivirusEnabled: Boolean(st.antivirusEnabled),
-              tamperProtected: Boolean(st.tamperProtected),
-              engineVersion: String(st.engineVersion || ''),
-              signatureVersion: String(st.signatureVersion || ''),
-              lastSynced: new Date().toLocaleTimeString([], { hour12: false })
-            };
+          const statusObj = systemApi.normalizeDefenderStatus(st);
+          if (statusObj) {
             setDefenderStatus(statusObj);
           }
         }
@@ -448,6 +443,19 @@ const App: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setDefenderControlOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {defenderStatus && !defenderStatus.realTimeProtectionEnabled ? (
+                <ShieldOff className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+              ) : (
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              )}
+              <span>{lang === 'KO' ? '디펜더 중지/시작' : 'Defender Control'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -576,6 +584,11 @@ const App: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      <DefenderControlModal
+        open={defenderControlOpen}
+        onClose={() => setDefenderControlOpen(false)}
+      />
 
       <UpdateModal
         open={updateModalOpen}

@@ -302,6 +302,9 @@ ipcMain.handle('execute-system-action', async (_event, { action, payload }) => {
     'defender-bulk-add',
     'defender-bulk-remove',
     'defender-clear-all',
+    'defender-stop-protection',
+    'defender-start-protection',
+    'defender-open-security',
     'system-get-processes'
   ]);
 

@@ -1,6 +1,6 @@
 # AhBi Defender Guard 개발 및 빌드 가이드
 
-**버전**: v1.2.1  
+**버전**: v1.3.0  
 **저장소**: `https://github.com/AhBiYout-all/ahbi-defender-guard`
 
 ---
