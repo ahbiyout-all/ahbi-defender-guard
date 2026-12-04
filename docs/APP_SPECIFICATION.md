@@ -1,6 +1,6 @@
 # AhBi Defender Guard 시스템 명세서 (Application Specification)
 
-**버전**: v1.3.0  
+**버전**: v1.3.1  
 **저장소**: `AhBiYout-all/ahbi-defender-guard`  
 **개발자 / 소속**: AhBiYout · (주)청운정보시스템 ([https://www.cisnet.co.kr](https://www.cisnet.co.kr))
 
@@ -21,7 +21,7 @@
 | :--- | :--- | :--- |
 | **UI / 상태 관리** | `src/App.tsx`, `src/store/useAppStore.ts`, `src/components/*` | 4개 작업 뷰(`예외 관리`, `추천 프리셋`, `스크립트 / 백업`, `작업 기록`), 실행 프로세스 피커 모달(`ProcessPickerModal.tsx`), 디펜더 중지/시작 모달(`DefenderControlModal.tsx`), 다국어(KO/EN), 라이트/다크 테마 |
 | **분류 및 보안 유틸리티** | `src/utils/exclusionClassifier.ts`, `src/utils/security.ts` | 경로·확장자(`*.ext` 포함)·프로세스 자동 분류, 대소문자 무시 중복 제거, 제어문자/스마트 따옴표/PowerShell 특수문자 이스케이프 |
-| **PowerShell 명령 생성** | `src/services/powerShellCommands.ts` | `Get-MpPreference`, `Get-MpComputerStatus`, `Set-MpPreference`, `Add-MpPreference`, `Remove-MpPreference`, `Get-Process` 조회·제어 및 `try/catch -ErrorAction Stop` 오류 전파 |
+| **PowerShell 명령 생성** | `src/services/powerShellCommands.ts` | `Get-MpPreference`, `Get-MpComputerStatus`, `Set-MpPreference`(최대 6초 상태 전환 폴링·재시도 및 정책 교차 검증), `Add-MpPreference`, `Remove-MpPreference`, `Get-Process` 조회·제어 및 `try/catch -ErrorAction Stop` 오류 전파 |
 | **런타임 브릿지** | `src/services/systemApi.ts`, `main.js`, `preload.js`, `src-tauri/src/*` | Electron IPC, Tauri v2 Command(`run_powershell`, `save_file`, `open_external`, `get_app_version`, `check_is_admin`), 네이티브 Save Dialog(`saveTextFile`), JSON 출력 추출, 브라우저 폴백 통합 제어 |
 | **Tauri 권한 및 매니페스트** | `src-tauri/capabilities/default.json`, `src-tauri/build.rs`, `src-tauri/admin.manifest` | Tauri v2 코어/다이얼로그 권한 부여, Windows `Common-Controls` v6(`TaskDialogIndirect` 지원) 및 `requireAdministrator` 매니페스트 내장 |
 | **실시간 자동 업데이터** | `src/services/updaterService.ts`, `src/components/UpdateModal.tsx` | GitHub Releases API 최신 버전 SemVer 비교, 런타임(Electron/Tauri · Setup/Portable)별 설치 에셋 매칭, 새 버전 알림 팝업 자동 실행 |

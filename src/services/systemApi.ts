@@ -54,6 +54,10 @@ function getWebDefenderStatus(): DefenderStatus {
       if (parsed && typeof parsed === 'object') {
         return {
           realTimeProtectionEnabled: Boolean(parsed.realTimeProtectionEnabled),
+          disableRealtimeMonitoringPref:
+            parsed.disableRealtimeMonitoringPref !== undefined
+              ? Boolean(parsed.disableRealtimeMonitoringPref)
+              : !Boolean(parsed.realTimeProtectionEnabled),
           antivirusEnabled: parsed.antivirusEnabled !== undefined ? Boolean(parsed.antivirusEnabled) : true,
           tamperProtected: Boolean(parsed.tamperProtected),
           behaviorMonitorEnabled: parsed.behaviorMonitorEnabled !== undefined ? Boolean(parsed.behaviorMonitorEnabled) : true,
@@ -71,6 +75,7 @@ function getWebDefenderStatus(): DefenderStatus {
 
   return {
     realTimeProtectionEnabled: true,
+    disableRealtimeMonitoringPref: false,
     antivirusEnabled: true,
     tamperProtected: false,
     behaviorMonitorEnabled: true,
@@ -210,6 +215,7 @@ export const systemApi = {
         const updated: DefenderStatus = {
           ...current,
           realTimeProtectionEnabled: false,
+          disableRealtimeMonitoringPref: true,
           behaviorMonitorEnabled: includeExtra ? false : current.behaviorMonitorEnabled,
           ioavProtectionEnabled: includeExtra ? false : current.ioavProtectionEnabled,
           lastSynced: new Date().toLocaleTimeString([], { hour12: false })
@@ -224,6 +230,7 @@ export const systemApi = {
         const updated: DefenderStatus = {
           ...current,
           realTimeProtectionEnabled: true,
+          disableRealtimeMonitoringPref: false,
           behaviorMonitorEnabled: includeExtra ? true : current.behaviorMonitorEnabled,
           ioavProtectionEnabled: includeExtra ? true : current.ioavProtectionEnabled,
           lastSynced: new Date().toLocaleTimeString([], { hour12: false })
@@ -504,6 +511,10 @@ export const systemApi = {
     if (!raw || typeof raw !== 'object' || Object.keys(raw).length === 0) return null;
     return {
       realTimeProtectionEnabled: Boolean(raw.realTimeProtectionEnabled),
+      disableRealtimeMonitoringPref:
+        raw.disableRealtimeMonitoringPref !== undefined && raw.disableRealtimeMonitoringPref !== null
+          ? Boolean(raw.disableRealtimeMonitoringPref)
+          : undefined,
       antivirusEnabled: raw.antivirusEnabled !== undefined ? Boolean(raw.antivirusEnabled) : true,
       tamperProtected: Boolean(raw.tamperProtected),
       behaviorMonitorEnabled:
@@ -531,6 +542,8 @@ export const systemApi = {
     success: boolean;
     status?: DefenderStatus;
     blockedByTamper?: boolean;
+    pendingTransition?: boolean;
+    blockedByPolicy?: boolean;
     error?: string;
   }> => {
     const action = enable ? 'defender-start-protection' : 'defender-stop-protection';
@@ -554,7 +567,9 @@ export const systemApi = {
       return {
         success: false,
         status,
-        blockedByTamper: status.tamperProtected
+        blockedByTamper: status.tamperProtected,
+        pendingTransition: status.disableRealtimeMonitoringPref === true,
+        blockedByPolicy: !status.tamperProtected && status.disableRealtimeMonitoringPref === false
       };
     }
 
@@ -562,7 +577,9 @@ export const systemApi = {
       return {
         success: false,
         status,
-        blockedByTamper: status.tamperProtected
+        blockedByTamper: status.tamperProtected,
+        pendingTransition: status.disableRealtimeMonitoringPref === false,
+        blockedByPolicy: !status.tamperProtected && status.disableRealtimeMonitoringPref === true
       };
     }
 

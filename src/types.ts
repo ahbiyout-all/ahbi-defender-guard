@@ -19,6 +19,7 @@ export interface RunningProcessItem {
 
 export interface DefenderStatus {
   realTimeProtectionEnabled: boolean;
+  disableRealtimeMonitoringPref?: boolean;
   antivirusEnabled: boolean;
   tamperProtected: boolean;
   behaviorMonitorEnabled?: boolean;

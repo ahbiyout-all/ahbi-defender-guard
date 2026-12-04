@@ -7,7 +7,7 @@
 ## [작성 모드 (서식 있는 텍스트)]
 
 ### 1. 제목
-[Windows PC 유틸리티] AhBi Defender Guard v1.3.0 - 윈도우 디펜더 예외 통합 관리 · 실시간 보호 중지/시작 제어 (설치형/포터블)
+[Windows PC 유틸리티] AhBi Defender Guard v1.3.1 - 윈도우 디펜더 예외 통합 관리 · 실시간 보호 중지/시작 제어 (설치형/포터블)
 
 ### 2. 본문
 **AhBi Defender Guard**는 Windows 10 및 Windows 11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙을 빠르고 정확하게 등록·관리·백업할 수 있는 **Windows PC 전용** 데스크톱 유틸리티입니다.
@@ -22,9 +22,9 @@
 - **설치형(NSIS) 및 무설치 포터블(Portable) 동시 지원**: Electron(언팩 설치형 + 포터블)과 Tauri v2(초경량 설치형 + 포터블)를 선택해 사용할 수 있으며 `/S` 무인 설치 및 Windows 방화벽 규칙 자동 등록을 지원
 
 ### 3. 업데이트
-- **Windows Defender 중지 및 시작 모달 신설**: 상단 툴바의 **디펜더 중지/시작** 버튼으로 전용 제어 창을 열어 실시간 보호, 동작 모니터링, IOAV 검사 상태를 확인하고 원클릭으로 보호를 일시 중지하거나 다시 시작할 수 있습니다.
-- **변조 방지(Tamper Protection) 감지 및 상태 재검증**: 중지·시작 명령 후 `Get-MpComputerStatus`로 실제 반영 여부를 즉시 검증하며, Windows 변조 방지가 켜져 있을 경우 원인 안내 및 **Windows 보안 설정 열기** 버튼을 제공합니다.
-- **작업 이력 연동 및 4종 릴리스 자산 지원**: 디펜더 중지/시작 이력이 작업 기록 탭에 기록되며 Electron·Tauri 설치형/포터블 4종 실행 파일을 계속 제공합니다.
+- **실시간 감시 중지/시작 검증 대기·재시도 안정화**: `Set-MpPreference` 실행 직후 엔진 반영 지연으로 인해 성급하게 실패로 오판하던 타이밍 오류를 해결하여, 최대 6초간 상태 전환을 폴링하고 필요 시 명령을 자동 재시도합니다.
+- **`Get-MpPreference` 교차 검증 및 Windows 보안 바로가기 개선**: 설정 반영 대기와 Windows 정책 차단을 정확히 구분해 안내하며, 변조 방지 꺼짐 상태에서도 정책 차단 시 **Windows 보안 설정 열기** 버튼을 바로 제공합니다.
+- **제어 모달 푸터 레이아웃 정돈**: 디펜더 중지/시작 모달 하단의 상태 확인 시각과 닫기 버튼이 한 줄로 깔끔하게 정렬되도록 개선했습니다.
 
 ### 4. 앱 그림
 > ※ 블로거 작성 화면에서 실행 화면 캡처 이미지를 아래 위치에 삽입해 주세요.  
@@ -34,14 +34,14 @@
 
 ### 5. 다운로드
 - **공식 GitHub 릴리스 다운로드**: https://github.com/AhBiYout-all/ahbi-defender-guard/releases/latest
-  - `AhBi-Defender-Guard-Setup-1.3.0.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Portable-1.3.0.exe` (Electron · 무설치 포터블 단일 실행 파일)
-  - `AhBi-Defender-Guard-Tauri-Setup-1.3.0.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Tauri-Portable-1.3.0.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
-- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.3.0.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
+  - `AhBi-Defender-Guard-Setup-1.3.1.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Portable-1.3.1.exe` (Electron · 무설치 포터블 단일 실행 파일)
+  - `AhBi-Defender-Guard-Tauri-Setup-1.3.1.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Tauri-Portable-1.3.1.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
+- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.3.1.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
 
 ### 6. 버전정보
-- **현재 버전**: v1.3.0 (SemVer 2.0.0 마이너 릴리스)
+- **현재 버전**: v1.3.1 (SemVer 2.0.0 패치 릴리스)
 - **배포일**: 2026년 12월 4일
 - **버전 관리 체계**: `MAJOR.MINOR.PATCH` 3단계 유의적 버전 관리
 
@@ -59,6 +59,9 @@
 - **공식 구글 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
 
 ### 9. 전체 업데이트
+- **v1.3.1**
+  - 디펜더 중지/시작 실행 후 `RealTimeProtectionEnabled` 전환 반영을 최대 6초간 폴링·자동 재시도하도록 수정해 조기 실패 오판 해결
+  - `Get-MpPreference.DisableRealtimeMonitoring` 교차 검증으로 반영 대기·정책 잠금 분리 안내, Windows 보안 바로가기 노출 개선 및 모달 푸터 단일 행 정렬
 - **v1.3.0**
   - 상단 툴바 **디펜더 중지/시작**(`DefenderControlModal`) 제어 모달 신설 (실시간 보호·동작 모니터링·IOAV·변조 방지 상태 조회, 보호 일시 중지/재개, Windows 보안 설정 바로가기 및 작업 기록 연동)
 - **v1.2.1**
@@ -93,11 +96,11 @@
 
 ```html
 <!-- 1. 제목 (블로거 제목란에 입력) -->
-<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.3.0 - 윈도우 디펜더 예외 통합 관리 · 실시간 보호 중지/시작 제어 (설치형/포터블) -->
+<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.3.1 - 윈도우 디펜더 예외 통합 관리 · 실시간 보호 중지/시작 제어 (설치형/포터블) -->
 
 <div style="font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; line-height: 1.75; color: #1e293b; max-width: 820px; margin: 0 auto;">
   <h1 style="font-size: 24px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #059669; padding-bottom: 10px;">
-    [Windows PC 유틸리티] AhBi Defender Guard v1.3.0 - 윈도우 디펜더 예외 통합 관리 · 실시간 보호 중지/시작 제어 (설치형/포터블)
+    [Windows PC 유틸리티] AhBi Defender Guard v1.3.1 - 윈도우 디펜더 예외 통합 관리 · 실시간 보호 중지/시작 제어 (설치형/포터블)
   </h1>
 
   <!-- 2. 본문 -->
@@ -117,11 +120,11 @@
   </ul>
 
   <!-- 3. 업데이트 -->
-  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.3.0)</h2>
+  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.3.1)</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>Windows Defender 중지 및 시작 제어 모달 신설</strong>: 툴바의 <code>디펜더 중지/시작</code> 버튼을 통해 실시간 보호, 동작 모니터링, 다운로드(IOAV) 검사 상태를 확인하고 즉시 중지하거나 다시 시작할 수 있습니다.</li>
-    <li><strong>변조 방지(Tamper Protection) 감지 및 실행 결과 재검증</strong>: 상태 전환 직후 <code>Get-MpComputerStatus</code>로 실제 반영 여부를 검증하며, 변조 방지로 차단될 경우 원인 안내와 <code>Windows 보안 설정 열기</code> 버튼을 제공합니다.</li>
-    <li><strong>작업 이력 기록 연동</strong>: 디펜더 보호 중지·시작 내역이 작업 기록 타임라인에 자동 저장됩니다.</li>
+    <li><strong>실시간 보호 중지/시작 판정 타이밍 오류 수정</strong>: <code>Set-MpPreference</code> 실행 직후 엔진 반영 지연으로 인해 실패로 오판하던 문제를 최대 6초 상태 폴링 및 자동 재시도 로직으로 해결했습니다.</li>
+    <li><strong>정책 설정 교차 검증 및 보안 설정 바로가기 개선</strong>: <code>Get-MpPreference</code> 설정값과 컴퓨터 상태를 교차 검증해 반영 대기/정책 차단을 명확히 구분하고, 정책 차단 시에도 <code>Windows 보안 설정 열기</code> 버튼을 바로 표시합니다.</li>
+    <li><strong>제어 모달 푸터 단일 행 정렬</strong>: 모달 하단의 확인 시각과 닫기 버튼이 줄바꿈 없이 한 줄에 안정적으로 표시되도록 UI를 다듬었습니다.</li>
   </ul>
 
   <!-- 4. 앱 그림 -->
@@ -141,18 +144,18 @@
       </a>
     </p>
     <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
-      <li><code>AhBi-Defender-Guard-Setup-1.3.0.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Portable-1.3.0.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.3.0.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.3.0.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
-      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.3.0.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
+      <li><code>AhBi-Defender-Guard-Setup-1.3.1.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Portable-1.3.1.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.3.1.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.3.1.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
+      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.3.1.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
     </ul>
   </div>
 
   <!-- 6. 버전정보 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🏷️ 버전 정보</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>최신 버전</strong>: v1.3.0 (SemVer 2.0.0 · MINOR)</li>
+    <li><strong>최신 버전</strong>: v1.3.1 (SemVer 2.0.0 · PATCH)</li>
     <li><strong>배포일</strong>: 2026년 12월 4일</li>
     <li><strong>버전 체계</strong>: MAJOR.MINOR.PATCH 3단계 유의적 버전 관리 적용</li>
   </ul>
@@ -179,6 +182,12 @@
   <!-- 9. 전체 업데이트 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">📝 전체 업데이트 내역 (기능 개선)</h2>
   <div style="border-left: 3px solid #cbd5e1; padding-left: 14px;">
+    <p style="margin: 8px 0 4px;"><strong>v1.3.1</strong></p>
+    <ul style="margin: 0 0 12px; padding-left: 18px;">
+      <li>디펜더 중지/시작 실행 후 <code>RealTimeProtectionEnabled</code> 전환을 최대 6초간 폴링·자동 재시도하도록 수정해 조기 실패 오판 해결</li>
+      <li><code>Get-MpPreference.DisableRealtimeMonitoring</code> 교차 검증으로 반영 대기·정책 잠금 구분 안내, Windows 보안 바로가기 및 모달 푸터 단일 행 정렬 개선</li>
+    </ul>
+
     <p style="margin: 8px 0 4px;"><strong>v1.3.0</strong></p>
     <ul style="margin: 0 0 12px; padding-left: 18px;">
       <li>상단 툴바 <code>디펜더 중지/시작</code> 제어 모달(<code>DefenderControlModal</code>) 추가 (실시간 보호·동작 모니터링·IOAV·변조 방지 상태 조회, 보호 일시 중지/재개 및 Windows 보안 설정 바로가기)</li>

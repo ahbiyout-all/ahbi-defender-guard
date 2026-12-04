@@ -1,3 +1,23 @@
+# 🛠 AhBi Defender Guard v1.3.1 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.3.1 (디펜더 실시간 보호 중지/시작 상태 검증 대기·재시도 및 정책 진단 개선)
+- **배포일**: 2026년 12월 4일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. 디펜더 실시간 감시 중지/시작 판정 타이밍 오류 수정 (6초 폴링 및 재시도)
+- **증상 원인**: `Set-MpPreference -DisableRealtimeMonitoring $true` 실행 시 동작 모니터링(`BehaviorMonitor`)과 다운로드 검사(`IOAV`)는 즉시 전환되지만 실시간 보호 엔진(`MsMpEng.exe`)의 `RealTimeProtectionEnabled` 상태 반영에는 수 초가 소요되어, 기존 고정 350ms 대기 방식에서 성급하게 실패(`중지 실패`)로 오판하던 문제를 수정했습니다.
+- **최대 6초 상태 전환 폴링 및 자동 재시도**: `powerShellCommands.ts`의 `defender-stop-protection` / `defender-start-protection`이 250ms 간격으로 최대 24회(6초) 동안 `Get-MpComputerStatus`를 확인해 목표 상태에 도달하는 즉시 완료 처리하며, 약 2.25초 시점에도 미전환 시 `Set-MpPreference` 명령을 1회 자동 재시도합니다.
+- **부가 옵션 격리 실행**: `-DisableBehaviorMonitoring` / `-DisableIOAVProtection` 설정이 별도 정책 제한을 받더라도 `try/catch`로 분리해 핵심 실시간 보호 전환이 중단되지 않도록 개선했습니다.
+
+### 2. `Get-MpPreference` 교차 검증 및 모달 UX 개선
+- **반영 지연 vs 정책 잠금 분리 진단**: `DisableRealtimeMonitoring` 정책 값(`Get-MpPreference`)과 실제 컴퓨터 상태(`Get-MpComputerStatus`)를 함께 조회(`systemApi.ts`)하여, 설정은 적용됐으나 OS 반영이 지연 중인 경우 경고(`반영 대기`)로 안내하고 정책/그룹 정책으로 되돌려진 경우 정확한 원인 안내와 **Windows 보안 설정 열기** 버튼을 제공합니다.
+- **모달 푸터 단일 행 정렬**: `DefenderControlModal.tsx` 하단 푸터의 확인 시각 문구와 `닫기` 버튼이 두 줄로 꺾이지 않고 한 줄에 안정적으로 배치되도록 레이아웃(`min-w-0` / `shrink-0`)을 정리했습니다.
+
+---
+
 # 🛠 AhBi Defender Guard v1.3.0 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요

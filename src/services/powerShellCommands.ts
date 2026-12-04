@@ -31,10 +31,13 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
       return `
         try {
           $st = Get-MpComputerStatus -ErrorAction Stop
+          $pref = $null
+          try { $pref = Get-MpPreference -ErrorAction Stop } catch {}
           $svc = Get-Service -Name WinDefend -ErrorAction SilentlyContinue
           if ($st) {
             $res = @{
               realTimeProtectionEnabled = [bool]$st.RealTimeProtectionEnabled
+              disableRealtimeMonitoringPref = if ($pref) { [bool]$pref.DisableRealtimeMonitoring } else { $null }
               antivirusEnabled = [bool]$st.AntivirusEnabled
               tamperProtected = [bool]$st.IsTamperProtected
               behaviorMonitorEnabled = [bool]$st.BehaviorMonitorEnabled
@@ -153,16 +156,30 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
 
     case 'defender-stop-protection': {
       const includeExtra = Boolean(payload?.includeExtra);
-      const extraFlags = includeExtra
-        ? ' -DisableBehaviorMonitoring $true -DisableIOAVProtection $true'
+      const extraBlock = includeExtra
+        ? `try { Set-MpPreference -DisableBehaviorMonitoring $true -DisableIOAVProtection $true -ErrorAction Stop } catch {}`
         : '';
       return wrapTryCatch(`
-        Set-MpPreference -DisableRealtimeMonitoring $true${extraFlags} -ErrorAction Stop
-        Start-Sleep -Milliseconds 350
-        $st = Get-MpComputerStatus -ErrorAction Stop
+        Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Stop
+        ${extraBlock}
+        $st = $null
+        for ($i = 0; $i -lt 24; $i++) {
+          Start-Sleep -Milliseconds 250
+          $st = Get-MpComputerStatus -ErrorAction Stop
+          if ($st -and -not [bool]$st.RealTimeProtectionEnabled) {
+            break
+          }
+          if ($i -eq 8) {
+            try { Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue } catch {}
+          }
+        }
+        if (-not $st) { $st = Get-MpComputerStatus -ErrorAction Stop }
+        $pref = $null
+        try { $pref = Get-MpPreference -ErrorAction Stop } catch {}
         $svc = Get-Service -Name WinDefend -ErrorAction SilentlyContinue
         $res = @{
           realTimeProtectionEnabled = [bool]$st.RealTimeProtectionEnabled
+          disableRealtimeMonitoringPref = if ($pref) { [bool]$pref.DisableRealtimeMonitoring } else { $null }
           antivirusEnabled = [bool]$st.AntivirusEnabled
           tamperProtected = [bool]$st.IsTamperProtected
           behaviorMonitorEnabled = [bool]$st.BehaviorMonitorEnabled
@@ -177,16 +194,30 @@ export function getPowerShellCommandForAction(action: string, payload?: any): st
 
     case 'defender-start-protection': {
       const includeExtra = Boolean(payload?.includeExtra);
-      const extraFlags = includeExtra
-        ? ' -DisableBehaviorMonitoring $false -DisableIOAVProtection $false'
+      const extraBlock = includeExtra
+        ? `try { Set-MpPreference -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -ErrorAction Stop } catch {}`
         : '';
       return wrapTryCatch(`
-        Set-MpPreference -DisableRealtimeMonitoring $false${extraFlags} -ErrorAction Stop
-        Start-Sleep -Milliseconds 350
-        $st = Get-MpComputerStatus -ErrorAction Stop
+        Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop
+        ${extraBlock}
+        $st = $null
+        for ($i = 0; $i -lt 24; $i++) {
+          Start-Sleep -Milliseconds 250
+          $st = Get-MpComputerStatus -ErrorAction Stop
+          if ($st -and [bool]$st.RealTimeProtectionEnabled) {
+            break
+          }
+          if ($i -eq 8) {
+            try { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue } catch {}
+          }
+        }
+        if (-not $st) { $st = Get-MpComputerStatus -ErrorAction Stop }
+        $pref = $null
+        try { $pref = Get-MpPreference -ErrorAction Stop } catch {}
         $svc = Get-Service -Name WinDefend -ErrorAction SilentlyContinue
         $res = @{
           realTimeProtectionEnabled = [bool]$st.RealTimeProtectionEnabled
+          disableRealtimeMonitoringPref = if ($pref) { [bool]$pref.DisableRealtimeMonitoring } else { $null }
           antivirusEnabled = [bool]$st.AntivirusEnabled
           tamperProtected = [bool]$st.IsTamperProtected
           behaviorMonitorEnabled = [bool]$st.BehaviorMonitorEnabled

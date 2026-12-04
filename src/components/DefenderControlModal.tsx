@@ -32,8 +32,9 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
   const [submitting, setSubmitting] = useState<'start' | 'stop' | null>(null);
   const [includeExtra, setIncludeExtra] = useState(true);
   const [feedback, setFeedback] = useState<{
-    type: 'success' | 'error';
+    type: 'success' | 'error' | 'warning';
     message: string;
+    showSecurityLink?: boolean;
   } | null>(null);
 
   const isDesktop = systemApi.isDesktopRuntime();
@@ -122,21 +123,47 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
               : 'Real-Time Protection',
           status: 'success'
         });
+      } else if (res.pendingTransition) {
+        const msg = !enable
+          ? lang === 'KO'
+            ? '중지 설정(DisableRealtimeMonitoring)은 적용되었으나 Windows 실시간 보호 상태 반영이 지연되고 있습니다. 잠시 후 새로고침을 누르거나 Windows 보안에서 확인하세요.'
+            : 'Disable preference was applied, but Windows status propagation is delayed. Click Refresh shortly or verify in Windows Security.'
+          : lang === 'KO'
+            ? '시작 설정은 적용되었으나 Windows 실시간 보호 상태 반영이 지연되고 있습니다. 잠시 후 새로고침을 눌러 주세요.'
+            : 'Enable preference was applied, but Windows status propagation is delayed. Click Refresh shortly.';
+
+        setFeedback({ type: 'warning', message: msg, showSecurityLink: true });
+        addActivityLog({
+          action: enable ? 'defender_start' : 'defender_stop',
+          summary: !enable
+            ? lang === 'KO'
+              ? 'Windows Defender 보호 중지 요청 (반영 대기)'
+              : 'Stop Defender requested (status pending)'
+            : lang === 'KO'
+              ? 'Windows Defender 보호 시작 요청 (반영 대기)'
+              : 'Start Defender requested (status pending)',
+          detail: msg,
+          status: 'success'
+        });
       } else {
         const msg = res.blockedByTamper
           ? lang === 'KO'
-            ? '변조 방지(Tamper Protection)가 켜져 있어 보호 상태를 변경하지 못했습니다. Windows 보안 설정에서 변조 방지를 먼저 끄세요.'
+            ? '변조 방지(Tamper Protection)가 켜져 있어 실시간 보호 상태를 변경하지 못했습니다. Windows 보안 설정에서 변조 방지를 먼저 끄세요.'
             : 'Tamper Protection blocked changing protection state. Turn off Tamper Protection in Windows Security first.'
-          : res.error ||
-            (enable
-              ? lang === 'KO'
-                ? 'Windows Defender 시작에 실패했습니다. 관리자 권한을 확인하세요.'
-                : 'Failed to enable Windows Defender. Verify administrator privileges.'
-              : lang === 'KO'
-                ? 'Windows Defender 중지에 실패했습니다. 관리자 권한 및 변조 방지 상태를 확인하세요.'
-                : 'Failed to pause Windows Defender. Check admin rights and Tamper Protection.');
+          : res.blockedByPolicy
+            ? lang === 'KO'
+              ? 'Windows 정책 또는 보안 보호(그룹 정책/관리자 정책/Windows 보안 잠금)로 인해 실시간 감시가 자동으로 유지되고 있습니다. Windows 보안 설정에서 직접 전환해 주세요.'
+              : 'Windows policy or Security settings prevented pausing real-time protection. Toggle it directly inside Windows Security settings.'
+            : res.error ||
+              (enable
+                ? lang === 'KO'
+                  ? 'Windows Defender 시작에 실패했습니다. 관리자 권한을 확인하세요.'
+                  : 'Failed to enable Windows Defender. Verify administrator privileges.'
+                : lang === 'KO'
+                  ? 'Windows Defender 중지에 실패했습니다. Windows 보안 설정 상태를 확인하세요.'
+                  : 'Failed to pause Windows Defender. Check Windows Security settings.');
 
-        setFeedback({ type: 'error', message: msg });
+        setFeedback({ type: 'error', message: msg, showSecurityLink: true });
         addActivityLog({
           action: enable ? 'defender_start' : 'defender_stop',
           summary: enable
@@ -200,14 +227,14 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
               >
                 {lang === 'KO' ? 'Windows Defender 중지 및 시작' : 'Start & Stop Windows Defender'}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                 {!isDesktop
                   ? lang === 'KO'
-                    ? '웹 미리보기 모드입니다. 실제 Windows PC에서 Defender 실시간 보호를 제어합니다.'
-                    : 'Browser preview mode. Desktop app controls live Windows Defender protection.'
+                    ? '웹 미리보기 모드입니다. Windows 앱에서 실시간 제어가 동작합니다.'
+                    : 'Browser preview mode. Desktop app controls live protection.'
                   : lang === 'KO'
-                    ? '실시간 보호를 일시 중지하거나 다시 시작해 작업 환경을 제어합니다.'
-                    : 'Pause or resume Windows Defender real-time scanning when needed.'}
+                    ? '실시간 보호 및 검사 모듈을 일시 중지하거나 시작합니다.'
+                    : 'Pause or resume Windows Defender protection modules.'}
               </p>
             </div>
           </div>
@@ -218,7 +245,7 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
               onClick={refreshStatus}
               disabled={isBusy}
               title={lang === 'KO' ? '상태 새로고침' : 'Refresh status'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">{lang === 'KO' ? '새로고침' : 'Refresh'}</span>
@@ -349,18 +376,34 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
           {feedback && (
             <div
               role="alert"
-              className={`flex items-start gap-2 p-3 rounded-lg border text-xs leading-relaxed ${
+              className={`p-3 rounded-lg border text-xs leading-relaxed space-y-2 ${
                 feedback.type === 'success'
                   ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                  : 'border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                  : feedback.type === 'warning'
+                    ? 'border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                    : 'border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
               }`}
             >
-              {feedback.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-              ) : (
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2">
+                {feedback.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                )}
+                <span>{feedback.message}</span>
+              </div>
+              {feedback.showSecurityLink && isDesktop && !tamperOn && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={handleOpenSecurity}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-current/25 hover:bg-black/5 dark:hover:bg-white/10 font-medium transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>{lang === 'KO' ? 'Windows 보안 설정 열기' : 'Open Windows Security'}</span>
+                  </button>
+                </div>
               )}
-              <span>{feedback.message}</span>
             </div>
           )}
 
@@ -376,8 +419,8 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
               <span>
                 {submitting === 'stop'
                   ? lang === 'KO'
-                    ? '중지 처리 중...'
-                    : 'Stopping...'
+                    ? '중지 적용 확인 중...'
+                    : 'Stopping & verifying...'
                   : lang === 'KO'
                     ? '디펜더 중지'
                     : 'Stop Defender'}
@@ -394,8 +437,8 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
               <span>
                 {submitting === 'start'
                   ? lang === 'KO'
-                    ? '시작 처리 중...'
-                    : 'Starting...'
+                    ? '시작 적용 확인 중...'
+                    : 'Starting & verifying...'
                   : lang === 'KO'
                     ? '디펜더 시작'
                     : 'Start Defender'}
@@ -405,19 +448,19 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            {defenderStatus?.lastSynced ? (
-              <span className="font-mono tabular-nums">
-                {lang === 'KO' ? '최근 확인: ' : 'Last checked: '}
-                {defenderStatus.lastSynced}
-                {' · '}
+        <div className="flex items-center justify-between gap-4 px-5 py-3.5 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 min-w-0 leading-snug">
+            {defenderStatus?.lastSynced && (
+              <span className="font-mono tabular-nums mr-1.5">
+                {lang === 'KO' ? '확인' : 'Checked'} {defenderStatus.lastSynced} ·
               </span>
-            ) : null}
-            {lang === 'KO'
-              ? '작업 완료 후에는 보안을 위해 디펜더를 다시 시작하세요.'
-              : 'Re-enable protection once your task is complete.'}
-          </span>
+            )}
+            <span>
+              {lang === 'KO'
+                ? '작업 후 보안을 위해 다시 시작하세요.'
+                : 'Re-enable protection when finished.'}
+            </span>
+          </div>
 
           <button
             type="button"

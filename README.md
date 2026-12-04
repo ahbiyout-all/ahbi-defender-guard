@@ -1,4 +1,4 @@
-# AhBi Defender Guard v1.3.0
+# AhBi Defender Guard v1.3.1
 
 **AhBi Defender Guard**는 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 예외 규칙을 빠르고 안전하게 관리하기 위한 **Windows PC 전용** 애플리케이션입니다.
 
