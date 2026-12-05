@@ -8,6 +8,7 @@ import {
   FolderOpen,
   Globe,
   HardDrive,
+  Loader2,
   Lock,
   Play,
   Plus,
@@ -41,11 +42,23 @@ interface FeedbackState {
 }
 
 export const DefenderControlWorkspace: React.FC = () => {
-  const { lang, defenderStatus, setDefenderStatus, addActivityLog } = useAppStore();
+  const {
+    lang,
+    defenderStatus,
+    setDefenderStatus,
+    setActiveOperation,
+    clearActiveOperation,
+    defenderControlModalOpen,
+    lastSecurityWindowOpenedAt,
+    markSecurityWindowOpened,
+    markStatusSyncedNow,
+    addActivityLog
+  } = useAppStore();
 
   const [subTab, setSubTab] = useState<SecuritySubTab>('core');
   const [config, setConfig] = useState<DefenderSecurityConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const [silentRefreshing, setSilentRefreshing] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
@@ -58,27 +71,42 @@ export const DefenderControlWorkspace: React.FC = () => {
   const [confirmOfflineScan, setConfirmOfflineScan] = useState(false);
   const [confirmResetDefaults, setConfirmResetDefaults] = useState(false);
 
-  const lastSnapshotSyncRef = useRef<string>('');
+  const lastPushedStatusRef = useRef<DefenderSecurityConfig['status'] | null>(null);
+  const lastFocusSyncAtRef = useRef<number>(0);
   const isDesktop = systemApi.isDesktopRuntime();
 
   const applyConfigSnapshot = useCallback(
     (nextCfg: DefenderSecurityConfig) => {
-      lastSnapshotSyncRef.current = nextCfg.status.lastSynced || '';
+      lastPushedStatusRef.current = nextCfg.status;
+      lastFocusSyncAtRef.current = Date.now();
+      markStatusSyncedNow();
       setConfig(nextCfg);
       setCpuSlider(nextCfg.scanAvgCpuLoadFactor);
       setDefenderStatus(nextCfg.status);
     },
-    [setDefenderStatus]
+    [setDefenderStatus, markStatusSyncedNow]
   );
 
   const loadConfig = useCallback(
     async (silent = false) => {
-      if (!silent) setLoading(true);
+      if (silent) {
+        setSilentRefreshing(true);
+      } else {
+        setLoading(true);
+        setActiveOperation({
+          key: 'security-refresh',
+          label: {
+            KO: 'Windows Defender 보안 구성 및 보호 상태를 불러오는 중입니다...',
+            EN: 'Loading Windows Defender security configuration...'
+          },
+          tone: 'emerald'
+        });
+      }
       try {
         const res = await systemApi.getDefenderSecurityConfig();
         if (res.success && res.config) {
           applyConfigSnapshot(res.config);
-        } else if (res.error) {
+        } else if (res.error && !silent) {
           setFeedback({
             type: 'error',
             message: res.error,
@@ -86,10 +114,15 @@ export const DefenderControlWorkspace: React.FC = () => {
           });
         }
       } finally {
-        if (!silent) setLoading(false);
+        if (silent) {
+          setSilentRefreshing(false);
+        } else {
+          setLoading(false);
+          clearActiveOperation('security-refresh');
+        }
       }
     },
-    [applyConfigSnapshot]
+    [applyConfigSnapshot, setActiveOperation, clearActiveOperation]
   );
 
   useEffect(() => {
@@ -97,8 +130,29 @@ export const DefenderControlWorkspace: React.FC = () => {
   }, [loadConfig]);
 
   useEffect(() => {
+    const handleFocusRefresh = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (defenderControlModalOpen || loading || silentRefreshing || busyKey !== null) return;
+      const now = Date.now();
+      const returnedFromSecurity =
+        lastSecurityWindowOpenedAt > lastFocusSyncAtRef.current && now - lastSecurityWindowOpenedAt >= 800;
+      const cooldown = returnedFromSecurity ? 1500 : 12000;
+      if (now - lastFocusSyncAtRef.current < cooldown) return;
+      lastFocusSyncAtRef.current = now;
+      loadConfig(true);
+    };
+
+    window.addEventListener('focus', handleFocusRefresh);
+    document.addEventListener('visibilitychange', handleFocusRefresh);
+    return () => {
+      window.removeEventListener('focus', handleFocusRefresh);
+      document.removeEventListener('visibilitychange', handleFocusRefresh);
+    };
+  }, [defenderControlModalOpen, loading, silentRefreshing, busyKey, lastSecurityWindowOpenedAt, loadConfig]);
+
+  useEffect(() => {
     if (!defenderStatus || !config) return;
-    if (defenderStatus.lastSynced && defenderStatus.lastSynced === lastSnapshotSyncRef.current) {
+    if (defenderStatus === lastPushedStatusRef.current) {
       return;
     }
     const statusChanged =
@@ -106,8 +160,8 @@ export const DefenderControlWorkspace: React.FC = () => {
       config.status.behaviorMonitorEnabled !== defenderStatus.behaviorMonitorEnabled ||
       config.status.ioavProtectionEnabled !== defenderStatus.ioavProtectionEnabled ||
       config.status.tamperProtected !== defenderStatus.tamperProtected;
+    lastPushedStatusRef.current = defenderStatus;
     if (statusChanged) {
-      lastSnapshotSyncRef.current = defenderStatus.lastSynced || '';
       setConfig((prev) =>
         prev
           ? {
@@ -130,6 +184,7 @@ export const DefenderControlWorkspace: React.FC = () => {
   const handleOpenSecurity = async (
     target: 'threatsettings' | 'threat' | 'ransomwareprotection' | 'protectionhistory' = 'threatsettings'
   ) => {
+    markSecurityWindowOpened();
     const res = await systemApi.openWindowsSecuritySettings(target);
     if (!res.success && res.error) {
       setFeedback({ type: 'error', message: res.error });
@@ -145,6 +200,14 @@ export const DefenderControlWorkspace: React.FC = () => {
   ) => {
     setBusyKey(key);
     setFeedback(null);
+    setActiveOperation({
+      key,
+      label: {
+        KO: `${labelKo} 설정을 적용하고 실제 반영 여부를 확인하는 중입니다...`,
+        EN: `Applying ${labelEn} and verifying Defender state...`
+      },
+      tone: 'emerald'
+    });
     try {
       const res = await systemApi.setDefenderPreference(key, value);
       if (res.config) {
@@ -185,12 +248,21 @@ export const DefenderControlWorkspace: React.FC = () => {
       }
     } finally {
       setBusyKey(null);
+      clearActiveOperation(key);
     }
   };
 
   const handleNotificationToggle = async (suppress: boolean) => {
     setBusyKey('Notification_Suppress');
     setFeedback(null);
+    setActiveOperation({
+      key: 'Notification_Suppress',
+      label: {
+        KO: 'Windows 보안 알림 정책(UX Configuration)을 업데이트하는 중입니다...',
+        EN: 'Updating Windows Security notification policy...'
+      },
+      tone: 'emerald'
+    });
     try {
       const res = await systemApi.setDefenderNotificationPolicy(suppress);
       if (res.config) applyConfigSnapshot(res.config);
@@ -217,6 +289,7 @@ export const DefenderControlWorkspace: React.FC = () => {
       }
     } finally {
       setBusyKey(null);
+      clearActiveOperation('Notification_Suppress');
     }
   };
 
@@ -240,6 +313,25 @@ export const DefenderControlWorkspace: React.FC = () => {
 
     setBusyKey(`${listType}:${operation}:${val}`);
     setFeedback(null);
+    setActiveOperation({
+      key: `${listType}:${operation}`,
+      label: {
+        KO:
+          listType === 'protectedFolder'
+            ? operation === 'add'
+              ? `보호된 폴더 추가 및 동기화 중: ${val}`
+              : `보호된 폴더 제거 및 동기화 중: ${val}`
+            : listType === 'allowedApp'
+              ? operation === 'add'
+                ? `허용 앱 추가 및 동기화 중: ${val}`
+                : `허용 앱 제거 및 동기화 중: ${val}`
+              : operation === 'add'
+                ? `IP 예외 추가 및 동기화 중: ${val}`
+                : `IP 예외 제거 및 동기화 중: ${val}`,
+        EN: `${operation === 'add' ? 'Adding' : 'Removing'} ${val} and syncing...`
+      },
+      tone: operation === 'remove' ? 'rose' : 'emerald'
+    });
     try {
       const res = await systemApi.manageDefenderList(listType, operation, val);
       if (res.config) applyConfigSnapshot(res.config);
@@ -284,6 +376,7 @@ export const DefenderControlWorkspace: React.FC = () => {
       }
     } finally {
       setBusyKey(null);
+      clearActiveOperation(`${listType}:${operation}`);
     }
   };
 
@@ -321,6 +414,28 @@ export const DefenderControlWorkspace: React.FC = () => {
 
     setBusyKey(`scan:${scanType}`);
     setFeedback(null);
+    setActiveOperation({
+      key: `scan:${scanType}`,
+      label: {
+        KO:
+          scanType === 'QuickScan'
+            ? 'Windows Defender 빠른 검사를 실행하는 중입니다...'
+            : scanType === 'FullScan'
+              ? 'Windows Defender 백그라운드 전체 검사를 시작하는 중입니다...'
+              : scanType === 'CustomScan'
+                ? `지정 폴더 검사 실행 중: ${cleanedScanPath}`
+                : 'Microsoft Defender 오프라인 부팅 검사를 예약하는 중입니다...',
+        EN:
+          scanType === 'QuickScan'
+            ? 'Running Windows Defender Quick Scan...'
+            : scanType === 'FullScan'
+              ? 'Starting background Full Scan...'
+              : scanType === 'CustomScan'
+                ? `Scanning custom folder: ${cleanedScanPath}`
+                : 'Scheduling Microsoft Defender Offline Scan...'
+      },
+      tone: scanType === 'OfflineScan' ? 'amber' : 'sky'
+    });
     try {
       const res = await systemApi.runDefenderScan(scanType, cleanedScanPath);
       if (res.config) applyConfigSnapshot(res.config);
@@ -362,12 +477,21 @@ export const DefenderControlWorkspace: React.FC = () => {
       }
     } finally {
       setBusyKey(null);
+      clearActiveOperation(`scan:${scanType}`);
     }
   };
 
   const handleUpdateSignatures = async () => {
     setBusyKey('signature');
     setFeedback(null);
+    setActiveOperation({
+      key: 'signature',
+      label: {
+        KO: '최신 보안 인텔리전스(바이러스 정의)를 다운로드하고 반영하는 중입니다...',
+        EN: 'Downloading and applying latest security intelligence definitions...'
+      },
+      tone: 'sky'
+    });
     try {
       const res = await systemApi.updateDefenderSignatures();
       if (res.config) applyConfigSnapshot(res.config);
@@ -386,12 +510,21 @@ export const DefenderControlWorkspace: React.FC = () => {
       }
     } finally {
       setBusyKey(null);
+      clearActiveOperation('signature');
     }
   };
 
   const handleClearThreats = async () => {
     setBusyKey('clearThreats');
     setFeedback(null);
+    setActiveOperation({
+      key: 'clearThreats',
+      label: {
+        KO: '위협 탐지 캐시 기록을 정리하고 스냅샷을 갱신하는 중입니다...',
+        EN: 'Clearing threat detection history cache...'
+      },
+      tone: 'amber'
+    });
     try {
       const res = await systemApi.clearDefenderThreatHistory();
       if (res.config) applyConfigSnapshot(res.config);
@@ -407,12 +540,21 @@ export const DefenderControlWorkspace: React.FC = () => {
       }
     } finally {
       setBusyKey(null);
+      clearActiveOperation('clearThreats');
     }
   };
 
   const handleResetDefaults = async () => {
     setBusyKey('resetDefaults');
     setFeedback(null);
+    setActiveOperation({
+      key: 'resetDefaults',
+      label: {
+        KO: 'Windows Defender 기본 보안 설정을 적용하고 3대 보호 엔진 상태를 확인하는 중입니다...',
+        EN: 'Restoring Defender security defaults and verifying protection engines...'
+      },
+      tone: 'amber'
+    });
     try {
       const res = await systemApi.resetDefenderSecurityDefaults();
       if (res.config) applyConfigSnapshot(res.config);
@@ -466,6 +608,7 @@ export const DefenderControlWorkspace: React.FC = () => {
       }
     } finally {
       setBusyKey(null);
+      clearActiveOperation('resetDefaults');
     }
   };
 
@@ -493,7 +636,9 @@ export const DefenderControlWorkspace: React.FC = () => {
             : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
         }`}
       >
-        {enabled ? (
+        {busy ? (
+          <Loader2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-spin shrink-0" />
+        ) : enabled ? (
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
         ) : (
           <ShieldOff className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -511,29 +656,34 @@ export const DefenderControlWorkspace: React.FC = () => {
     labelEn: string,
     securityTarget: 'threatsettings' | 'ransomwareprotection' = 'threatsettings'
   ) => (
-    <div className="inline-flex flex-wrap items-center p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 gap-0.5">
-      {options.map((opt) => {
-        const active = current === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            disabled={busyKey !== null}
-            onClick={() => {
-              if (!active) {
-                handleUpdatePreference(prefKey, opt.value, labelKo, labelEn, securityTarget);
-              }
-            }}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
-              active
-                ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            {lang === 'KO' ? opt.labelKo : opt.labelEn}
-          </button>
-        );
-      })}
+    <div className="inline-flex items-center gap-2">
+      {busyKey === prefKey && (
+        <Loader2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-spin shrink-0" />
+      )}
+      <div className="inline-flex flex-wrap items-center p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 gap-0.5">
+        {options.map((opt) => {
+          const active = current === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              disabled={busyKey !== null}
+              onClick={() => {
+                if (!active) {
+                  handleUpdatePreference(prefKey, opt.value, labelKo, labelEn, securityTarget);
+                }
+              }}
+              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                active
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {lang === 'KO' ? opt.labelKo : opt.labelEn}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 
@@ -583,12 +733,20 @@ export const DefenderControlWorkspace: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              disabled={loading || busyKey !== null}
+              disabled={loading || silentRefreshing || busyKey !== null}
               onClick={() => loadConfig(false)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>{lang === 'KO' ? '상태 새로고침' : 'Refresh'}</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${loading || silentRefreshing ? 'animate-spin' : ''}`} />
+              <span>
+                {loading || silentRefreshing
+                  ? lang === 'KO'
+                    ? '새로고침 중...'
+                    : 'Refreshing...'
+                  : lang === 'KO'
+                    ? '상태 새로고침'
+                    : 'Refresh'}
+              </span>
             </button>
 
             <button
@@ -1152,8 +1310,20 @@ export const DefenderControlWorkspace: React.FC = () => {
                         onClick={() => handleManageList('protectedFolder', 'add', protectedFolderInput)}
                         className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-45 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>{lang === 'KO' ? '추가' : 'Add'}</span>
+                        {busyKey?.startsWith('protectedFolder:add:') ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {busyKey?.startsWith('protectedFolder:add:')
+                            ? lang === 'KO'
+                              ? '추가 중...'
+                              : 'Adding...'
+                            : lang === 'KO'
+                              ? '추가'
+                              : 'Add'}
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -1168,25 +1338,36 @@ export const DefenderControlWorkspace: React.FC = () => {
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto">
-                      {config.protectedFolders.map((folder) => (
-                        <div
-                          key={folder}
-                          className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                        >
-                          <span className="font-mono text-slate-800 dark:text-slate-200 truncate" title={folder}>
-                            {folder}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={busyKey !== null}
-                            onClick={() => handleManageList('protectedFolder', 'remove', folder)}
-                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
-                            aria-label={lang === 'KO' ? `${folder} 제거` : `Remove ${folder}`}
+                      {config.protectedFolders.map((folder) => {
+                        const isRemoving = busyKey === `protectedFolder:remove:${folder}`;
+                        return (
+                          <div
+                            key={folder}
+                            className={`flex items-center justify-between gap-3 px-5 py-2.5 text-xs transition-colors ${
+                              isRemoving
+                                ? 'bg-rose-50/70 dark:bg-rose-950/30 opacity-65'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                            }`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
+                            <span className="font-mono text-slate-800 dark:text-slate-200 truncate" title={folder}>
+                              {folder}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={busyKey !== null}
+                              onClick={() => handleManageList('protectedFolder', 'remove', folder)}
+                              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
+                              aria-label={lang === 'KO' ? `${folder} 제거` : `Remove ${folder}`}
+                            >
+                              {isRemoving ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </section>
@@ -1235,8 +1416,20 @@ export const DefenderControlWorkspace: React.FC = () => {
                         onClick={() => handleManageList('allowedApp', 'add', allowedAppInput)}
                         className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-45 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>{lang === 'KO' ? '추가' : 'Add'}</span>
+                        {busyKey?.startsWith('allowedApp:add:') ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {busyKey?.startsWith('allowedApp:add:')
+                            ? lang === 'KO'
+                              ? '추가 중...'
+                              : 'Adding...'
+                            : lang === 'KO'
+                              ? '추가'
+                              : 'Add'}
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -1251,25 +1444,36 @@ export const DefenderControlWorkspace: React.FC = () => {
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto">
-                      {config.allowedApps.map((appPath) => (
-                        <div
-                          key={appPath}
-                          className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                        >
-                          <span className="font-mono text-slate-800 dark:text-slate-200 truncate" title={appPath}>
-                            {appPath}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={busyKey !== null}
-                            onClick={() => handleManageList('allowedApp', 'remove', appPath)}
-                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
-                            aria-label={lang === 'KO' ? `${appPath} 제거` : `Remove ${appPath}`}
+                      {config.allowedApps.map((appPath) => {
+                        const isRemoving = busyKey === `allowedApp:remove:${appPath}`;
+                        return (
+                          <div
+                            key={appPath}
+                            className={`flex items-center justify-between gap-3 px-5 py-2.5 text-xs transition-colors ${
+                              isRemoving
+                                ? 'bg-rose-50/70 dark:bg-rose-950/30 opacity-65'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                            }`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
+                            <span className="font-mono text-slate-800 dark:text-slate-200 truncate" title={appPath}>
+                              {appPath}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={busyKey !== null}
+                              onClick={() => handleManageList('allowedApp', 'remove', appPath)}
+                              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
+                              aria-label={lang === 'KO' ? `${appPath} 제거` : `Remove ${appPath}`}
+                            >
+                              {isRemoving ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </section>
@@ -1303,7 +1507,11 @@ export const DefenderControlWorkspace: React.FC = () => {
                         onClick={() => handleRunScan('QuickScan')}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5" />
+                        {busyKey === 'scan:QuickScan' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5" />
+                        )}
                         <span>
                           {busyKey === 'scan:QuickScan'
                             ? lang === 'KO'
@@ -1321,7 +1529,11 @@ export const DefenderControlWorkspace: React.FC = () => {
                         onClick={() => handleRunScan('FullScan')}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <HardDrive className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                        {busyKey === 'scan:FullScan' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600 dark:text-sky-400" />
+                        ) : (
+                          <HardDrive className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                        )}
                         <span>
                           {busyKey === 'scan:FullScan'
                             ? lang === 'KO'
@@ -1339,8 +1551,20 @@ export const DefenderControlWorkspace: React.FC = () => {
                         onClick={() => setConfirmOfflineScan(true)}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/35 hover:bg-amber-100 dark:hover:bg-amber-900/40 disabled:opacity-50 text-xs font-medium text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <ShieldAlert className="w-3.5 h-3.5" />
-                        <span>{lang === 'KO' ? '오프라인 검사 예약' : 'Offline Scan'}</span>
+                        {busyKey === 'scan:OfflineScan' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <ShieldAlert className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {busyKey === 'scan:OfflineScan'
+                            ? lang === 'KO'
+                              ? '예약 중...'
+                              : 'Scheduling...'
+                            : lang === 'KO'
+                              ? '오프라인 검사 예약'
+                              : 'Offline Scan'}
+                        </span>
                       </button>
                     </div>
 
@@ -1370,7 +1594,11 @@ export const DefenderControlWorkspace: React.FC = () => {
                           onClick={() => handleRunScan('CustomScan')}
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-45 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                         >
-                          <Search className="w-3.5 h-3.5" />
+                          {busyKey === 'scan:CustomScan' ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Search className="w-3.5 h-3.5" />
+                          )}
                           <span>
                             {busyKey === 'scan:CustomScan'
                               ? lang === 'KO'
@@ -1446,7 +1674,11 @@ export const DefenderControlWorkspace: React.FC = () => {
                       onClick={handleUpdateSignatures}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-50 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      {busyKey === 'signature' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
                       <span>
                         {busyKey === 'signature'
                           ? lang === 'KO'
@@ -1490,10 +1722,22 @@ export const DefenderControlWorkspace: React.FC = () => {
                       type="button"
                       disabled={busyKey !== null}
                       onClick={handleClearThreats}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{lang === 'KO' ? '탐지 캐시 정리' : 'Clear Threat Cache'}</span>
+                      {busyKey === 'clearThreats' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {busyKey === 'clearThreats'
+                          ? lang === 'KO'
+                            ? '정리 중...'
+                            : 'Clearing...'
+                          : lang === 'KO'
+                            ? '탐지 캐시 정리'
+                            : 'Clear Threat Cache'}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -1612,9 +1856,20 @@ export const DefenderControlWorkspace: React.FC = () => {
                           cpuSlider === 0 ? 'CPU limit (0% unlimited)' : `CPU limit (${cpuSlider}%)`
                         )
                       }
-                      className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-40 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-40 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      {lang === 'KO' ? '적용' : 'Apply'}
+                      {busyKey === 'ScanAvgCPULoadFactor' && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      )}
+                      <span>
+                        {busyKey === 'ScanAvgCPULoadFactor'
+                          ? lang === 'KO'
+                            ? '적용 중...'
+                            : 'Applying...'
+                          : lang === 'KO'
+                            ? '적용'
+                            : 'Apply'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1789,8 +2044,20 @@ export const DefenderControlWorkspace: React.FC = () => {
                       onClick={() => handleManageList('exclusionIp', 'add', ipExclusionInput)}
                       className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-45 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>{lang === 'KO' ? 'IP 추가' : 'Add IP'}</span>
+                      {busyKey?.startsWith('exclusionIp:add:') ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Plus className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {busyKey?.startsWith('exclusionIp:add:')
+                          ? lang === 'KO'
+                            ? '추가 중...'
+                            : 'Adding...'
+                          : lang === 'KO'
+                            ? 'IP 추가'
+                            : 'Add IP'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1801,23 +2068,34 @@ export const DefenderControlWorkspace: React.FC = () => {
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {config.exclusionIpAddresses.map((ip) => (
-                      <div
-                        key={ip}
-                        className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                      >
-                        <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{ip}</span>
-                        <button
-                          type="button"
-                          disabled={busyKey !== null}
-                          onClick={() => handleManageList('exclusionIp', 'remove', ip)}
-                          className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
-                          aria-label={lang === 'KO' ? `${ip} 제거` : `Remove ${ip}`}
+                    {config.exclusionIpAddresses.map((ip) => {
+                      const isRemoving = busyKey === `exclusionIp:remove:${ip}`;
+                      return (
+                        <div
+                          key={ip}
+                          className={`flex items-center justify-between gap-3 px-5 py-2.5 text-xs transition-colors ${
+                            isRemoving
+                              ? 'bg-rose-50/70 dark:bg-rose-950/30 opacity-65'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          }`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                          <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{ip}</span>
+                          <button
+                            type="button"
+                            disabled={busyKey !== null}
+                            onClick={() => handleManageList('exclusionIp', 'remove', ip)}
+                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
+                            aria-label={lang === 'KO' ? `${ip} 제거` : `Remove ${ip}`}
+                          >
+                            {isRemoving ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </section>

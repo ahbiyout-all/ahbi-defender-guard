@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -6,6 +6,7 @@ import {
   FileCode2,
   Folder,
   HardDrive,
+  Loader2,
   Plus,
   Search,
   Shield,
@@ -34,9 +35,14 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
   const {
     lang,
     exclusions,
+    setExclusions,
+    setDefenderStatus,
+    markStatusSyncedNow,
     loadingExclusions,
     busyAction,
     setBusyAction,
+    setActiveOperation,
+    clearActiveOperation,
     addActivityLog
   } = useAppStore();
 
@@ -49,12 +55,21 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [listError, setListError] = useState('');
+  const copiedTimerRef = useRef<number | null>(null);
 
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
     mode: 'selected' | 'all';
   }>({ open: false, mode: 'selected' });
   const [processPickerOpen, setProcessPickerOpen] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const pendingInputTokens = useMemo(
     () =>
@@ -208,6 +223,14 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
 
     setInputError('');
     setBusyAction('add');
+    setActiveOperation({
+      key: 'add',
+      label: {
+        KO: `예외 ${addedTotal}건을 Windows Defender에 등록하고 확인하는 중입니다...`,
+        EN: `Registering ${addedTotal} exclusion(s) and verifying...`
+      },
+      tone: 'emerald'
+    });
     try {
       const res = await systemApi.executeSystemAction('defender-bulk-add', {
         paths: newPaths,
@@ -225,7 +248,14 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
           status: 'success'
         });
         setRawInput('');
-        await onRefresh();
+        const snap = systemApi.extractExclusionsSnapshot(res.output);
+        if (snap) {
+          setExclusions(snap.exclusions);
+          if (snap.status) setDefenderStatus(snap.status);
+          markStatusSyncedNow();
+        } else {
+          await onRefresh();
+        }
       } else {
         const msg =
           res.error ||
@@ -241,12 +271,21 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
       }
     } finally {
       setBusyAction(null);
+      clearActiveOperation('add');
     }
   };
 
   const handleRemoveSingle = async (row: FlatRow) => {
     setListError('');
     setBusyAction(`remove:${row.id}`);
+    setActiveOperation({
+      key: `remove:${row.id}`,
+      label: {
+        KO: `예외 항목 제거 및 상태 동기화 중: ${row.value}`,
+        EN: `Removing exclusion and syncing: ${row.value}`
+      },
+      tone: 'rose'
+    });
     try {
       const res = await systemApi.executeSystemAction('defender-remove-exclusion', {
         type: row.type,
@@ -265,7 +304,14 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
           detail: row.type.toUpperCase(),
           status: 'success'
         });
-        await onRefresh();
+        const snap = systemApi.extractExclusionsSnapshot(res.output);
+        if (snap) {
+          setExclusions(snap.exclusions);
+          if (snap.status) setDefenderStatus(snap.status);
+          markStatusSyncedNow();
+        } else {
+          await onRefresh();
+        }
       } else {
         const msg = res.error || res.output?.replace(/^::ERROR::/, '') || (lang === 'KO' ? '예외 제거 실패' : 'Removal failed');
         setListError(msg);
@@ -279,6 +325,7 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
       }
     } finally {
       setBusyAction(null);
+      clearActiveOperation(`remove:${row.id}`);
     }
   };
 
@@ -289,6 +336,14 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
     setListError('');
     if (mode === 'all') {
       setBusyAction('clear_all');
+      setActiveOperation({
+        key: 'clear_all',
+        label: {
+          KO: `등록된 전체 예외 ${totalCount}건을 초기화하는 중입니다...`,
+          EN: `Clearing all ${totalCount} exclusion(s)...`
+        },
+        tone: 'rose'
+      });
       try {
         const res = await systemApi.executeSystemAction('defender-clear-all');
         if (res.success) {
@@ -301,7 +356,14 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
                 : `Cleared all ${totalCount} exclusion(s)`,
             status: 'success'
           });
-          await onRefresh();
+          const snap = systemApi.extractExclusionsSnapshot(res.output);
+          if (snap) {
+            setExclusions(snap.exclusions);
+            if (snap.status) setDefenderStatus(snap.status);
+            markStatusSyncedNow();
+          } else {
+            await onRefresh();
+          }
         } else {
           const msg = res.error || res.output?.replace(/^::ERROR::/, '') || (lang === 'KO' ? '전체 초기화 실패' : 'Clear all failed');
           setListError(msg);
@@ -314,6 +376,7 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
         }
       } finally {
         setBusyAction(null);
+        clearActiveOperation('clear_all');
       }
       return;
     }
@@ -326,6 +389,14 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
     const processes = targets.filter((t) => t.type === 'process').map((t) => t.value);
 
     setBusyAction('bulk_remove');
+    setActiveOperation({
+      key: 'bulk_remove',
+      label: {
+        KO: `선택한 예외 ${targets.length}건을 삭제하고 동기화하는 중입니다...`,
+        EN: `Removing ${targets.length} selected exclusion(s)...`
+      },
+      tone: 'rose'
+    });
     try {
       const res = await systemApi.executeSystemAction('defender-bulk-remove', {
         paths,
@@ -342,7 +413,14 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
               : `Removed ${targets.length} selected exclusion(s)`,
           status: 'success'
         });
-        await onRefresh();
+        const snap = systemApi.extractExclusionsSnapshot(res.output);
+        if (snap) {
+          setExclusions(snap.exclusions);
+          if (snap.status) setDefenderStatus(snap.status);
+          markStatusSyncedNow();
+        } else {
+          await onRefresh();
+        }
       } else {
         const msg = res.error || res.output?.replace(/^::ERROR::/, '') || (lang === 'KO' ? '선택 항목 삭제 실패' : 'Bulk removal failed');
         setListError(msg);
@@ -355,6 +433,7 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
       }
     } finally {
       setBusyAction(null);
+      clearActiveOperation('bulk_remove');
     }
   };
 
@@ -362,7 +441,13 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
     try {
       await navigator.clipboard.writeText(row.value);
       setCopiedId(row.id);
-      setTimeout(() => setCopiedId((curr) => (curr === row.id ? null : curr)), 1500);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedId((curr) => (curr === row.id ? null : curr));
+        copiedTimerRef.current = null;
+      }, 1500);
     } catch {
       // clipboard blocked
     }
@@ -599,10 +684,14 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
         <button
           type="button"
           onClick={handleAddExclusions}
-          disabled={busyAction === 'add'}
+          disabled={Boolean(busyAction)}
           className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Plus className="w-4 h-4 shrink-0" />
+          {busyAction === 'add' ? (
+            <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+          ) : (
+            <Plus className="w-4 h-4 shrink-0" />
+          )}
           <span>
             {busyAction === 'add'
               ? lang === 'KO'
@@ -639,11 +728,21 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
                   type="button"
                   onClick={() => setConfirmState({ open: true, mode: 'selected' })}
                   disabled={Boolean(busyAction)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                  {busyAction === 'bulk_remove' ? (
+                    <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                  )}
                   <span className="font-mono tabular-nums">
-                    {lang === 'KO' ? `선택 삭제 (${selectedIds.size})` : `Remove (${selectedIds.size})`}
+                    {busyAction === 'bulk_remove'
+                      ? lang === 'KO'
+                        ? '삭제 중...'
+                        : 'Removing...'
+                      : lang === 'KO'
+                        ? `선택 삭제 (${selectedIds.size})`
+                        : `Remove (${selectedIds.size})`}
                   </span>
                 </button>
               )}
@@ -653,9 +752,18 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
                   type="button"
                   onClick={() => setConfirmState({ open: true, mode: 'all' })}
                   disabled={Boolean(busyAction)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-800 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-800 disabled:opacity-50 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>{lang === 'KO' ? '전체 비우기' : 'Clear All'}</span>
+                  {busyAction === 'clear_all' && <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />}
+                  <span>
+                    {busyAction === 'clear_all'
+                      ? lang === 'KO'
+                        ? '초기화 중...'
+                        : 'Clearing...'
+                      : lang === 'KO'
+                        ? '전체 비우기'
+                        : 'Clear All'}
+                  </span>
                 </button>
               )}
             </div>
@@ -823,9 +931,11 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
                 <div
                   key={row.id}
                   className={`grid grid-cols-12 items-center px-4 py-2.5 text-xs transition-colors ${
-                    checked
-                      ? 'bg-emerald-50/70 dark:bg-emerald-950/20'
-                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                    isRemoving
+                      ? 'bg-rose-50/70 dark:bg-rose-950/30 opacity-65'
+                      : checked
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/20'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                   }`}
                 >
                   <div className="col-span-1 flex items-center">
@@ -863,11 +973,15 @@ export const ExclusionsWorkspace: React.FC<ExclusionsWorkspaceProps> = ({ onRefr
                     <button
                       type="button"
                       onClick={() => handleRemoveSingle(row)}
-                      disabled={isRemoving}
+                      disabled={Boolean(busyAction)}
                       title={lang === 'KO' ? '예외 제거' : 'Remove exclusion'}
-                      className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors disabled:opacity-40 cursor-pointer"
+                      className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors disabled:opacity-50 cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      {isRemoving ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600 dark:text-rose-400" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
                     </button>
                   </div>
                 </div>

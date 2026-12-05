@@ -23,27 +23,27 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -DisplayName $\'AhBi Defender Guard*$\' -ErrorAction SilentlyContinue"'
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -DisplayName $\'AhBi Defender Guard*$\' -ErrorAction SilentlyContinue"'
   Pop $0
   Pop $1
-  nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="AhBi Defender Guard"'
+  nsExec::ExecToStack '"$SYSDIR\netsh.exe" advfirewall firewall delete rule name="AhBi Defender Guard"'
   Pop $0
   Pop $1
-  nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="AhBi Defender Guard v${VERSION}"'
-  Pop $0
-  Pop $1
-
-  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard" dir=in action=allow program="$INSTDIR\${MAINBINARYNAME}.exe" enable=yes profile=any'
-  Pop $0
-  Pop $1
-  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard" dir=out action=allow program="$INSTDIR\${MAINBINARYNAME}.exe" enable=yes profile=any'
+  nsExec::ExecToStack '"$SYSDIR\netsh.exe" advfirewall firewall delete rule name="AhBi Defender Guard v${VERSION}"'
   Pop $0
   Pop $1
 
-  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard v${VERSION}" dir=in action=allow program="$INSTDIR\${MAINBINARYNAME}.exe" enable=yes profile=any'
+  nsExec::ExecToStack '"$SYSDIR\netsh.exe" advfirewall firewall add rule name="AhBi Defender Guard" dir=in action=allow program="$INSTDIR\${MAINBINARYNAME}.exe" enable=yes profile=any'
   Pop $0
   Pop $1
-  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="AhBi Defender Guard v${VERSION}" dir=out action=allow program="$INSTDIR\${MAINBINARYNAME}.exe" enable=yes profile=any'
+  nsExec::ExecToStack '"$SYSDIR\netsh.exe" advfirewall firewall add rule name="AhBi Defender Guard" dir=out action=allow program="$INSTDIR\${MAINBINARYNAME}.exe" enable=yes profile=any'
+  Pop $0
+  Pop $1
+
+  nsExec::ExecToStack '"$SYSDIR\netsh.exe" advfirewall firewall add rule name="AhBi Defender Guard v${VERSION}" dir=in action=allow program="$INSTDIR\${MAINBINARYNAME}.exe" enable=yes profile=any'
+  Pop $0
+  Pop $1
+  nsExec::ExecToStack '"$SYSDIR\netsh.exe" advfirewall firewall add rule name="AhBi Defender Guard v${VERSION}" dir=out action=allow program="$INSTDIR\${MAINBINARYNAME}.exe" enable=yes profile=any'
   Pop $0
   Pop $1
 !macroend
@@ -52,13 +52,13 @@
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -DisplayName $\'AhBi Defender Guard*$\' -ErrorAction SilentlyContinue"'
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -DisplayName $\'AhBi Defender Guard*$\' -ErrorAction SilentlyContinue"'
   Pop $0
   Pop $1
-  nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="AhBi Defender Guard"'
+  nsExec::ExecToStack '"$SYSDIR\netsh.exe" advfirewall firewall delete rule name="AhBi Defender Guard"'
   Pop $0
   Pop $1
-  nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="AhBi Defender Guard v${VERSION}"'
+  nsExec::ExecToStack '"$SYSDIR\netsh.exe" advfirewall firewall delete rule name="AhBi Defender Guard v${VERSION}"'
   Pop $0
   Pop $1
 !macroend

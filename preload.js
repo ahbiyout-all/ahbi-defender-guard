@@ -1,7 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electron', {
-  runPowerShell: (command) => ipcRenderer.invoke('run-powershell', command),
   saveFile: (data) => ipcRenderer.invoke('save-file', data),
   getPath: (name) => ipcRenderer.invoke('get-path', name),
   showOpenDialog: (options) => ipcRenderer.invoke('show-open-dialog', options),

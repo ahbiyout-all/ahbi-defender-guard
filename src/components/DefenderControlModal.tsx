@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
+  Loader2,
   Play,
   RefreshCw,
   ShieldAlert,
@@ -25,8 +26,15 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
     isAdmin,
     defenderStatus,
     setDefenderStatus,
+    setActiveOperation,
+    clearActiveOperation,
+    lastSecurityWindowOpenedAt,
+    markSecurityWindowOpened,
+    markStatusSyncedNow,
     addActivityLog
   } = useAppStore();
+
+  const lastModalSyncAtRef = useRef<number>(0);
 
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState<'start' | 'stop' | null>(null);
@@ -46,17 +54,38 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
       const next = await systemApi.refreshDefenderStatus();
       if (next) {
         setDefenderStatus(next);
+        markStatusSyncedNow();
       }
+      lastModalSyncAtRef.current = Date.now();
     } finally {
       setRefreshing(false);
     }
-  }, [setDefenderStatus]);
+  }, [setDefenderStatus, markStatusSyncedNow]);
 
   useEffect(() => {
     if (!open) return;
     setFeedback(null);
     refreshStatus();
   }, [open, refreshStatus]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleFocusRefresh = () => {
+      if (document.visibilityState === 'hidden' || isBusy) return;
+      const now = Date.now();
+      const returnedFromSecurity =
+        lastSecurityWindowOpenedAt > lastModalSyncAtRef.current && now - lastSecurityWindowOpenedAt >= 800;
+      const cooldown = returnedFromSecurity ? 1000 : 5000;
+      if (now - lastModalSyncAtRef.current < cooldown) return;
+      refreshStatus();
+    };
+    window.addEventListener('focus', handleFocusRefresh);
+    document.addEventListener('visibilitychange', handleFocusRefresh);
+    return () => {
+      window.removeEventListener('focus', handleFocusRefresh);
+      document.removeEventListener('visibilitychange', handleFocusRefresh);
+    };
+  }, [open, isBusy, lastSecurityWindowOpenedAt, refreshStatus]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,11 +118,25 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
   const handleControl = async (enable: boolean) => {
     setSubmitting(enable ? 'start' : 'stop');
     setFeedback(null);
+    setActiveOperation({
+      key: enable ? 'defender-start' : 'defender-stop',
+      label: {
+        KO: enable
+          ? 'Windows Defender 실시간 보호를 시작하고 엔진 반영을 검증하는 중입니다...'
+          : 'Windows Defender 실시간 보호를 중지하고 엔진 반영을 검증하는 중입니다...',
+        EN: enable
+          ? 'Starting Windows Defender protection and verifying engine state...'
+          : 'Stopping Windows Defender protection and verifying engine state...'
+      },
+      tone: enable ? 'emerald' : 'rose'
+    });
     try {
       const res = await systemApi.setDefenderProtection(enable, includeExtra);
       if (res.status) {
         setDefenderStatus(res.status);
+        markStatusSyncedNow();
       }
+      lastModalSyncAtRef.current = Date.now();
 
       if (res.success) {
         const msg = enable
@@ -179,17 +222,27 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
       }
     } finally {
       setSubmitting(null);
+      clearActiveOperation(enable ? 'defender-start' : 'defender-stop');
     }
   };
 
   const handleOpenSecurity = async () => {
+    markSecurityWindowOpened();
     const res = await systemApi.openWindowsSecuritySettings();
     if (!res.success && res.error) {
       setFeedback({ type: 'error', message: res.error });
     }
   };
 
-  const renderStateText = (val: boolean | undefined) => {
+  const renderStateText = (val: boolean | undefined, pendingCheck = false) => {
+    if (pendingCheck) {
+      return (
+        <span className="inline-flex items-center gap-1.5 font-medium text-sky-600 dark:text-sky-400">
+          <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+          <span>{lang === 'KO' ? '확인 중...' : 'Verifying...'}</span>
+        </span>
+      );
+    }
     if (val === undefined) return <span className="font-mono text-slate-400">-</span>;
     return val ? (
       <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
@@ -211,7 +264,23 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
       aria-modal="true"
       aria-labelledby="defender-control-title"
     >
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+        {isBusy && (
+          <div
+            className="absolute inset-x-0 top-0 h-[3px] bg-slate-200/70 dark:bg-slate-800 overflow-hidden pointer-events-none z-10"
+            aria-hidden="true"
+          >
+            <div
+              className={`h-full w-2/5 rounded-full animate-indeterminate-bar ${
+                submitting === 'stop'
+                  ? 'bg-rose-500'
+                  : submitting === 'start'
+                    ? 'bg-emerald-500'
+                    : 'bg-sky-500'
+              }`}
+            />
+          </div>
+        )}
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -290,19 +359,19 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
               <span className="font-medium text-slate-700 dark:text-slate-200">
                 {lang === 'KO' ? '실시간 보호 (Real-Time Protection)' : 'Real-Time Protection'}
               </span>
-              {renderStateText(defenderStatus?.realTimeProtectionEnabled)}
+              {renderStateText(defenderStatus?.realTimeProtectionEnabled, submitting !== null)}
             </div>
             <div className="flex items-center justify-between px-4 py-2.5">
               <span className="text-slate-600 dark:text-slate-300">
                 {lang === 'KO' ? '동작 모니터링 (Behavior Monitor)' : 'Behavior Monitoring'}
               </span>
-              {renderStateText(behaviorOn)}
+              {renderStateText(behaviorOn, submitting !== null && includeExtra)}
             </div>
             <div className="flex items-center justify-between px-4 py-2.5">
               <span className="text-slate-600 dark:text-slate-300">
                 {lang === 'KO' ? '다운로드·파일 검사 (IOAV)' : 'Downloads & Attachments (IOAV)'}
               </span>
-              {renderStateText(ioavOn)}
+              {renderStateText(ioavOn, submitting !== null && includeExtra)}
             </div>
             <div className="flex items-center justify-between px-4 py-2.5">
               <span className="text-slate-600 dark:text-slate-300">
@@ -407,6 +476,38 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
             </div>
           )}
 
+          {/* Active Operation Motion Notice */}
+          {isBusy && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 text-xs text-slate-700 dark:text-slate-200"
+            >
+              <Loader2
+                className={`w-3.5 h-3.5 shrink-0 animate-spin ${
+                  submitting === 'stop'
+                    ? 'text-rose-500'
+                    : submitting === 'start'
+                      ? 'text-emerald-500'
+                      : 'text-sky-500'
+                }`}
+              />
+              <span>
+                {submitting === 'stop'
+                  ? lang === 'KO'
+                    ? '실시간 보호 중지 적용 및 MsMpEng 엔진 상태를 확인하고 있습니다 (최대 6초)...'
+                    : 'Pausing Real-Time Protection and verifying MsMpEng engine status (up to 6s)...'
+                  : submitting === 'start'
+                    ? lang === 'KO'
+                      ? '실시간 보호 시작 적용 및 엔진 활성화를 확인하고 있습니다 (최대 6초)...'
+                      : 'Resuming Real-Time Protection and verifying engine activation (up to 6s)...'
+                    : lang === 'KO'
+                      ? 'Windows Defender 실시간 상태를 조회하고 있습니다...'
+                      : 'Refreshing Windows Defender protection status...'}
+              </span>
+            </div>
+          )}
+
           {/* Stop & Start Primary Buttons */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <button
@@ -415,7 +516,11 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
               disabled={isBusy || isFullyStopped}
               className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-45 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
-              <Square className="w-3.5 h-3.5 shrink-0" />
+              {submitting === 'stop' ? (
+                <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+              ) : (
+                <Square className="w-3.5 h-3.5 shrink-0" />
+              )}
               <span>
                 {submitting === 'stop'
                   ? lang === 'KO'
@@ -433,7 +538,11 @@ export const DefenderControlModal: React.FC<DefenderControlModalProps> = ({ open
               disabled={isBusy || isFullyStarted}
               className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
-              <Play className="w-3.5 h-3.5 shrink-0" />
+              {submitting === 'start' ? (
+                <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+              ) : (
+                <Play className="w-3.5 h-3.5 shrink-0" />
+              )}
               <span>
                 {submitting === 'start'
                   ? lang === 'KO'

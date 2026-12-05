@@ -1,3 +1,65 @@
+# 🛠 AhBi Defender Guard v1.6.1 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.6.1 (심층 점검 — PowerShell `$null` 판별·동시성 레이스 컨디션·스냅샷 폴백·입력/URL 검증 수정)
+- **배포일**: 2026년 12월 5일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. PowerShell 상태 폴링 정합성 & 스냅샷 폴백 보완
+- **PowerShell `$null` 속성 형변환 오판 차단 (`shared/powerShellActions.mjs`)**: `defender-set-preference` 조기 종료 폴링에서 Windows 10 하위 호환 누락 속성이나 `ScanAvgCPULoadFactor = 0`(무제한) 비교 시 `$null`이 `[bool]`(`$false`) 또는 `[int]`(`0`)로 자동 변환되어 미반영 상태를 조기 완료로 오판하던 문제를 `$null -ne $pChk.<Prop>` 명시 가드로 해결했습니다.
+- **단일 예외 추가/삭제 양끝 따옴표 정규화 및 페이로드 검증 일치 (`shared/powerShellActions.mjs`, `main.js`)**: `defender-add-exclusion` / `defender-remove-exclusion` 실행 및 Electron `validateActionPayload` 단계에서 양끝 따옴표를 먼저 제거해 빈 따옴표(`""`)가 우회 통과하지 않고 정확히 거부되도록 통일했습니다.
+- **보안 제어 5종 액션의 스냅샷 폴백 보강 (`src/services/systemApi.ts`)**: `setDefenderNotificationPolicy`, `manageDefenderList`, `runDefenderScan`, `updateDefenderSignatures`, `clearDefenderThreatHistory`가 스크립트 직렬 스냅샷을 수신하지 못한 예외 상황에서도 `getDefenderSecurityConfig()` 폴백 조회를 수행하도록 통일했습니다.
+
+### 2. 비동기 동시성 · 포커스 재동기화 · UI/IPC 안정성 개선
+- **작업 키 기반 상태 배너 해제 및 톤 색상 동기화 (`useAppStore.ts`, `App.tsx`)**: 비동기 `finally` 정리가 무조건 `activeOperation`을 지우던 방식을 `clearActiveOperation(key)`로 교체해 중첩 작업 중 다른 작업 배너가 조기 소멸되는 현상을 방지하고, 배너 테두리 및 `Loader2` 스피너 색상이 `activeOperation.tone`(`rose`/`amber`/`sky`/`emerald`)과 일치하도록 수정했습니다.
+- **중복 포커스 동기화·버튼 동시 실행 차단 및 타이머 정리 (`App.tsx`, `DefenderControlModal.tsx`, `DefenderControlWorkspace.tsx`, `ExclusionsWorkspace.tsx`, `PresetsWorkspace.tsx`, `PowerShellWorkspace.tsx`)**: 모달이 열린 동안 워크스페이스 포커스 자동 갱신을 일시 중지하고, 전역 `lastStatusSyncAt` 공유 쿨다운과 `Windows 보안 열기` 후 `800ms` 경과 가드, 헤더 동기화·가져오기 및 일괄 가져오기 버튼의 작업 중 잠금을 적용했으며, 복사 피드백 타이머(`copiedTimerRef`)의 언마운트 클린업을 추가했습니다.
+- **Tauri 외부 URL 백슬래시 차단 (`src-tauri/src/lib.rs`)**: `is_allowed_external_url`에서 백슬래시(`\`) 포함 URL을 명시적으로 거부하도록 보강했습니다.
+
+---
+
+# 🛠 AhBi Defender Guard v1.6.0 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.6.0 (조건부 조기 종료 폴링·단일 세션 스냅샷 동기화·포커스 자동 새로고침·작업 중 동작 모션 적용)
+- **배포일**: 2026년 12월 5일
+- **구분**: 마이너(MINOR)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. PowerShell 상태 검증 대기 시간 최적화 & 단일 세션 스냅샷 엔진
+- **조건부 조기 종료(Early-Exit) 검증 폴링 적용**: `shared/powerShellActions.mjs`의 `defender-set-preference`가 `BehaviorMonitor`/`IOAVProtection`(150ms×16회, 최대 2.4s), 클라우드·랜섬웨어·PUA·네트워크 보호(150ms×8회, 최대 1.2s), 검사 CPU 제한(150ms×6회, 최대 900ms)을 실제 엔진·정책 반영 즉시 종료하도록 개선했습니다. 변조 방지(`IsTamperProtected`)가 켜진 PC에서 민감 항목 변경 시 150ms 추가 안정화 대기를 적용해 오판을 줄입니다.
+- **실시간 보호 + 부가 보호 3종 동기화 & 기본값 복원 검증 강화**: `defender-stop-protection` / `defender-start-protection`에서 `includeExtra` 활성 시 실시간 보호 전환 후 최대 1.0초간 동작 모니터링·IOAV 반영을 추가 확인하고, `defender-reset-security-defaults`는 3대 엔진(`RealTimeProtectionEnabled`, `BehaviorMonitorEnabled`, `IoavProtectionEnabled`)을 모두 검증하며 8회차에 미전환 코어 항목을 자동 재시도합니다.
+- **단일 세션 예외 스냅샷 반환(`DEFENDER_EXCLUSIONS_SNAPSHOT_SCRIPT`)**: 예외 추가·삭제·일괄 추가·일괄 삭제·전체 초기화 완료 직후 100ms 안정화 후 `exclusions`와 `status` JSON을 한 번의 PowerShell 세션에서 즉시 반환해(`systemApi.extractExclusionsSnapshot`) 중복 프로세스 기동을 제거하고 반영 지연·속도를 동시에 개선했습니다.
+- **작업별 최소 정밀 대기 및 창 포커스 자동 동기화**: `Start-MpScan` 빠른/지정 검사 완료 타임스탬프 반영(150ms), 알림 억제 정책(100ms), 보호 폴더·허용 앱·IP 예외(120ms) 대기를 최적화했으며, 창 포커스·가시성 복귀 시 쿨다운 기반 자동 동기화를 수행합니다(특히 **Windows 보안 열기** 클릭 후 복귀 시 1~1.5초 빠른 재동기화).
+
+### 2. 작업 중(Working) 동작 모션 & 실시간 진행 상태 피드백 강화
+- **상단 글로벌 진행 바 & 실시간 작업 상태 배너 (`App.tsx`, `useAppStore.ts`, `index.css`)**: GPU 합성(`transform`/`opacity`) 기반 불확정 상단 진행 막대(`animate-indeterminate-bar`, `prefers-reduced-motion` 준수)와 진행 중인 작업 내용(`activeOperation`)을 표시하는 실시간 상태 배너(`role="status"`)를 추가했습니다.
+- **작업 공간 전반 스피너·행 하이라이트 적용**: `ExclusionsWorkspace`, `PresetsWorkspace`, `DefenderControlModal`, `DefenderControlWorkspace`의 모든 추가/삭제/일괄 작업/스캔/정의 업데이트/토글/프리셋/기본값 복원 버튼에 `Loader2` 회전 아이콘과 동적 진행 문구를 적용하고, 삭제 중 행 하이라이트와 전환 중 상태 행 `확인 중...` 표시를 추가했습니다.
+
+---
+
+# 🛠 AhBi Defender Guard v1.5.2 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.5.2 (Electron IPC 실행 경계 재설계·WebView2 CSP 적용·동일 초 동기화 버그 수정)
+- **배포일**: 2026년 12월 5일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. Electron IPC 신뢰 경계 재설계 & 브라우저 창·Tauri WebView2 보안 강화
+- **메인 프로세스 단일 PowerShell 명령 생성 (`shared/powerShellActions.mjs`)**: 렌더러가 보낸 PowerShell 문자열(`payload.cmd`)을 실행하던 구조를 제거하고, 공용 모듈(`shared/powerShellActions.mjs`)을 통해 Electron `main.js`가 허용 액션·페이로드 검증 직후 직접 스크립트를 생성하도록 전환했습니다.
+- **미사용 raw PowerShell IPC 채널 제거 및 송신자·경로 제한**: `preload.js`와 `main.js`에서 미사용 `run-powershell` 채널을 제거하고, 모든 주요 IPC 핸들러에서 `win.webContents` 및 `mainFrame` 송신자 일치 여부와 `get-path` 디렉터리 허용 목록을 검증합니다.
+- **창 탐색·팝업 차단 및 Tauri v2 CSP 적용**: `main.js` `BrowserWindow`에 `setWindowOpenHandler(() => ({ action: 'deny' }))`와 로컬 개발 서버·패키징 번들 외 이동 차단(`will-navigate`) 가드를 추가했으며, `src-tauri/tauri.conf.json`에 WebView2 콘텐츠 보안 정책(`csp`)을 적용해 인라인 스크립트 주입을 차단했습니다.
+
+### 2. 상태 동기화 · 파일 가져오기 · 웹 미리보기 입력 정합성 보완
+- **동일 초(1초 단위) 보호 상태 동기화 누락 버그 해결**: `DefenderControlWorkspace.tsx`가 `lastSynced`(`HH:MM:SS`) 문자열로 동기화 여부를 건너뛰던 로직을 객체 참조 비교(`lastPushedStatusRef`)로 교체해, **디펜더 중지/시작** 모달에서 1초 이내에 연속 전환해도 **보안 제어** 탭 상태가 즉시 반영되도록 수정했습니다.
+- **파일 읽기 실패 처리·입력 공백 정제·React 목록 키 접두사 보완**: `.txt`/`.json` 가져오기(`App.tsx`)에 `reader.onerror` 오류 배너·작업 기록 처리를 추가했고, `systemApi.ts` 웹 미리보기 모드에서 예외 카테고리 유효성 검사와 일괄 추가·삭제 항목 공백 트림(`trim()`)을 적용했으며, `PresetsWorkspace.tsx` 목록 키에 카테고리 접두사(`path:`, `ext:`, `proc:`)를 부여했습니다.
+
+---
+
 # 🛠 AhBi Defender Guard v1.5.1 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요
@@ -14,8 +76,8 @@
 - **다국어 잠금 항목 안내, 따옴표 자동 제거 및 웹 기본값 일치**: `기본값 복원` 시 부분 잠금된 항목 목록(`unappliedItems`)이 영문 모드에서도 한국어로 고정 표시되던 문제를 해결해 KO/EN 언어에 맞춰 출력하며, 보호 폴더·허용 앱·사용자 지정 검사 경로 입력 시 탐색기 `"경로로 복사"` 따옴표를 자동 제거하고 브라우저 미리보기 초기값(`EnableNetworkProtection: Disabled`, `DisableRemovableDriveScanning: $true`, `DisableEmailScanning: $true`)을 실제 Windows 기본값과 일치시켰습니다.
 
 ### 2. Electron / Tauri IPC 검증 · 바이너리 경로 보안 및 종속성 취약점 제거
-- **Electron IPC 페이로드 검증 & Tauri 절대 경로 우선순위 강화**: `main.js` `execute-system-action`에서 PowerShell 실행 전 액션별 허용 키·열거형·IP/CIDR·경로 파라미터를 검증하고, `src-tauri/src/lib.rs`의 PowerShell·`cmd.exe` 실행 및 `powerShellCommands.ts` 전체 검사(`Start-Process`)가 `"$PSHOME\powershell.exe"` 및 `C:\Windows\System32` 절대 경로를 우선 참조하도록 수정했습니다.
-- **파일명·외부 URL 검증 강화 및 DOM 쿼리 스코프 격리**: Electron `save-file` 및 Tauri `save_file`에서 `.`/`..` 및 Windows 예약 문자를 차단하고, 외부 URL 검증(`main.js`, `lib.rs`, `updaterService.ts`)에서 사용자 인증정보(`@`), 비표준 포트, 제어/공백 문자를 차단했습니다. `winpeDialog.ts` 탐색기 이벤트 바인딩도 다이얼로그 루트 컨테이너 범위로 스코프를 한정했습니다.
+- **Electron IPC 페이로드 검증 & Tauri/NSIS 절대 경로 실행 고정**: `main.js` `execute-system-action`에서 PowerShell 실행 전 액션별 허용 키·열거형·IP/CIDR·경로 파라미터를 검증하고, 관리자 권한 판별도 셸 호출 대신 `C:\Windows\System32\net.exe` `execFileSync`로 전환했습니다. `src-tauri/src/lib.rs`, `powerShellCommands.ts` 전체 검사(`"$PSHOME\powershell.exe"`), Electron/Tauri NSIS 설치 스크립트(`$SYSDIR\netsh.exe`, `$SYSDIR\WindowsPowerShell\v1.0\powershell.exe`) 모두 시스템 절대 경로를 우선 참조하도록 강화했습니다.
+- **파일명·외부 URL·가져오기·날짜 파싱 검증 강화 및 DOM 스코프 격리**: Electron `save-file` 및 Tauri `save_file`에서 `.`/`..` 및 Windows 예약 문자를 차단하고, 외부 URL 검증(`main.js`, `lib.rs`, `updaterService.ts`)에서 사용자 인증정보(`@`), 비표준 포트, 제어/공백 문자를 차단했습니다. `.txt`/`.json` 파일 가져오기 시 선행 UTF-8 BOM을 안전 제거하고 웹 미리보기 삭제 비교를 대소문자 무시로 통일했으며, `UpdateModal.tsx` 날짜 파싱 가드와 `winpeDialog.ts` 루트 스코프 쿼리를 적용했습니다.
 - **미사용 런타임 패키지 정리**: 코드베이스에서 사용되지 않는 `@google/genai`, `qrcode.react`를 `package.json`에서 제거해 프로덕션 종속성 트리 내 보안 권고 9건(`npm audit --omit=dev`)을 모두 해소했습니다.
 
 ---

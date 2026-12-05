@@ -249,10 +249,7 @@ export const systemApi = {
         return { success: false, error: err?.message || String(err) };
       }
     }
-    if (typeof window !== 'undefined' && window.electron?.runPowerShell) {
-      return await window.electron.runPowerShell(script);
-    }
-    return { success: false, error: 'PowerShell bridge unavailable in browser preview.' };
+    return { success: false, error: 'Direct PowerShell execution is restricted in this runtime.' };
   },
 
   executeSystemAction: async (
@@ -270,7 +267,10 @@ export const systemApi = {
       }
 
       if (action === 'defender-add-exclusion') {
-        const type = payload?.type as 'path' | 'extension' | 'process';
+        const type = payload?.type;
+        if (type !== 'path' && type !== 'extension' && type !== 'process') {
+          return { success: false, error: 'Invalid exclusion category.' };
+        }
         const value = String(payload?.value || '').trim();
         if (!value) return { success: false, error: 'Empty exclusion value' };
         const data = getStoredExclusions();
@@ -279,7 +279,10 @@ export const systemApi = {
           data[key].push(value);
           saveStoredExclusions(data);
         }
-        return { success: true, output: 'Exclusion added' };
+        return {
+          success: true,
+          output: JSON.stringify({ exclusions: data, status: getWebDefenderStatus() })
+        };
       }
 
       if (action === 'defender-bulk-add') {
@@ -289,27 +292,39 @@ export const systemApi = {
         const data = getStoredExclusions();
 
         paths.forEach((p) => {
-          if (p && !data.paths.some((x) => x.toLowerCase() === p.toLowerCase())) data.paths.push(p);
+          const v = String(p || '').trim();
+          if (v && !data.paths.some((x) => x.toLowerCase() === v.toLowerCase())) data.paths.push(v);
         });
         extensions.forEach((e) => {
-          if (e && !data.extensions.some((x) => x.toLowerCase() === e.toLowerCase())) data.extensions.push(e);
+          const v = String(e || '').trim();
+          if (v && !data.extensions.some((x) => x.toLowerCase() === v.toLowerCase())) data.extensions.push(v);
         });
         processes.forEach((pr) => {
-          if (pr && !data.processes.some((x) => x.toLowerCase() === pr.toLowerCase())) data.processes.push(pr);
+          const v = String(pr || '').trim();
+          if (v && !data.processes.some((x) => x.toLowerCase() === v.toLowerCase())) data.processes.push(v);
         });
 
         saveStoredExclusions(data);
-        return { success: true, output: 'Bulk exclusions added' };
+        return {
+          success: true,
+          output: JSON.stringify({ exclusions: data, status: getWebDefenderStatus() })
+        };
       }
 
       if (action === 'defender-remove-exclusion') {
-        const type = payload?.type as 'path' | 'extension' | 'process';
-        const value = String(payload?.value || '').trim();
+        const type = payload?.type;
+        if (type !== 'path' && type !== 'extension' && type !== 'process') {
+          return { success: false, error: 'Invalid exclusion category.' };
+        }
+        const valueLower = String(payload?.value || '').trim().toLowerCase();
         const data = getStoredExclusions();
         const key = type === 'path' ? 'paths' : type === 'extension' ? 'extensions' : 'processes';
-        data[key] = data[key].filter((v) => v !== value);
+        data[key] = data[key].filter((v) => v.toLowerCase() !== valueLower);
         saveStoredExclusions(data);
-        return { success: true, output: 'Exclusion removed' };
+        return {
+          success: true,
+          output: JSON.stringify({ exclusions: data, status: getWebDefenderStatus() })
+        };
       }
 
       if (action === 'defender-bulk-remove') {
@@ -318,20 +333,27 @@ export const systemApi = {
         const processes: string[] = Array.isArray(payload?.processes) ? payload.processes : [];
         const data = getStoredExclusions();
 
-        const pathRm = new Set(paths);
-        const extRm = new Set(extensions);
-        const procRm = new Set(processes);
+        const pathRm = new Set(paths.map((p) => String(p || '').trim().toLowerCase()).filter(Boolean));
+        const extRm = new Set(extensions.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean));
+        const procRm = new Set(processes.map((pr) => String(pr || '').trim().toLowerCase()).filter(Boolean));
 
-        data.paths = data.paths.filter((p) => !pathRm.has(p));
-        data.extensions = data.extensions.filter((e) => !extRm.has(e));
-        data.processes = data.processes.filter((pr) => !procRm.has(pr));
+        data.paths = data.paths.filter((p) => !pathRm.has(p.toLowerCase()));
+        data.extensions = data.extensions.filter((e) => !extRm.has(e.toLowerCase()));
+        data.processes = data.processes.filter((pr) => !procRm.has(pr.toLowerCase()));
         saveStoredExclusions(data);
-        return { success: true, output: 'Bulk exclusions removed' };
+        return {
+          success: true,
+          output: JSON.stringify({ exclusions: data, status: getWebDefenderStatus() })
+        };
       }
 
       if (action === 'defender-clear-all') {
-        saveStoredExclusions({ paths: [], extensions: [], processes: [] });
-        return { success: true, output: 'All exclusions cleared' };
+        const empty: DefenderExclusions = { paths: [], extensions: [], processes: [] };
+        saveStoredExclusions(empty);
+        return {
+          success: true,
+          output: JSON.stringify({ exclusions: empty, status: getWebDefenderStatus() })
+        };
       }
 
       if (action === 'defender-stop-protection') {
@@ -526,21 +548,19 @@ export const systemApi = {
       return { success: false, error: `Unsupported action: ${action}` };
     }
 
-    // Desktop runtime (Electron or Tauri): execute real PowerShell Cmdlets
-    const psCommand = getPowerShellCommandForAction(action, payload);
-    if (!psCommand) {
-      return { success: false, error: `No PowerShell command mapped for action: ${action}` };
-    }
-
+    // Electron desktop runtime: send structured action/payload only (PowerShell built in main process)
     if (typeof window !== 'undefined' && window.electron?.executeSystemAction) {
       try {
-        return await window.electron.executeSystemAction(action, {
-          ...payload,
-          cmd: { ps: psCommand, cmd: psCommand }
-        });
+        return await window.electron.executeSystemAction(action, payload);
       } catch (err: any) {
         return { success: false, error: err?.message || String(err) };
       }
+    }
+
+    // Tauri desktop runtime: build PowerShell Cmdlet command and execute via Tauri backend
+    const psCommand = getPowerShellCommandForAction(action, payload);
+    if (!psCommand) {
+      return { success: false, error: `No PowerShell command mapped for action: ${action}` };
     }
 
     return await systemApi.runPowerShell(psCommand);
@@ -804,6 +824,27 @@ export const systemApi = {
     };
   },
 
+  extractExclusionsSnapshot: (
+    rawOutput?: string
+  ): { exclusions: DefenderExclusions; status?: DefenderStatus } | null => {
+    const parsed = systemApi.extractJsonFromOutput<any>(rawOutput);
+    if (!parsed || typeof parsed !== 'object' || !parsed.exclusions) return null;
+    const toStrArr = (v: unknown): string[] => {
+      if (!v) return [];
+      if (Array.isArray(v)) return v.filter((i): i is string => typeof i === 'string' && i.trim() !== '');
+      if (typeof v === 'string' && v.trim()) return [v.trim()];
+      return [];
+    };
+    const rawExcl = parsed.exclusions;
+    const exclusions: DefenderExclusions = {
+      paths: toStrArr(rawExcl.paths ?? rawExcl.Paths),
+      extensions: toStrArr(rawExcl.extensions ?? rawExcl.Extensions),
+      processes: toStrArr(rawExcl.processes ?? rawExcl.Processes)
+    };
+    const status = parsed.status ? systemApi.normalizeDefenderStatus(parsed.status) || undefined : undefined;
+    return { exclusions, status };
+  },
+
   refreshDefenderStatus: async (): Promise<DefenderStatus | null> => {
     const res = await systemApi.executeSystemAction('defender-get-status');
     if (!res.success || !res.output) return null;
@@ -1029,7 +1070,9 @@ export const systemApi = {
       };
     }
     const parsed = systemApi.extractJsonFromOutput<any>(res.output);
-    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    const config =
+      systemApi.normalizeDefenderSecurityConfig(parsed) ||
+      (await systemApi.getDefenderSecurityConfig().catch(() => ({ config: undefined }))).config;
     return { success: true, config };
   },
 
@@ -1046,7 +1089,9 @@ export const systemApi = {
       };
     }
     const parsed = systemApi.extractJsonFromOutput<any>(res.output);
-    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    const config =
+      systemApi.normalizeDefenderSecurityConfig(parsed) ||
+      (await systemApi.getDefenderSecurityConfig().catch(() => ({ config: undefined }))).config;
     return { success: true, config };
   },
 
@@ -1062,7 +1107,9 @@ export const systemApi = {
       };
     }
     const parsed = systemApi.extractJsonFromOutput<any>(res.output);
-    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    const config =
+      systemApi.normalizeDefenderSecurityConfig(parsed) ||
+      (await systemApi.getDefenderSecurityConfig().catch(() => ({ config: undefined }))).config;
     return { success: true, config };
   },
 
@@ -1079,7 +1126,9 @@ export const systemApi = {
       };
     }
     const parsed = systemApi.extractJsonFromOutput<any>(res.output);
-    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    const config =
+      systemApi.normalizeDefenderSecurityConfig(parsed) ||
+      (await systemApi.getDefenderSecurityConfig().catch(() => ({ config: undefined }))).config;
     return { success: true, config };
   },
 
@@ -1096,7 +1145,9 @@ export const systemApi = {
       };
     }
     const parsed = systemApi.extractJsonFromOutput<any>(res.output);
-    const config = systemApi.normalizeDefenderSecurityConfig(parsed) || undefined;
+    const config =
+      systemApi.normalizeDefenderSecurityConfig(parsed) ||
+      (await systemApi.getDefenderSecurityConfig().catch(() => ({ config: undefined }))).config;
     return { success: true, config };
   },
 

@@ -6,7 +6,7 @@
 
 ## [작성 모드 (서식 있는 텍스트)]
 
-# 🛡️ AhBi Defender Guard (v1.5.1)
+# 🛡️ AhBi Defender Guard (v1.6.1)
 
 **AhBi Defender Guard**는 Windows 10/11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙과 실시간 보호·클라우드·랜섬웨어·검사 설정을 안전하고 일관되게 관리하기 위한 **Windows PC 전용** 데스크톱 유틸리티입니다.
 
@@ -14,7 +14,7 @@
 
 ## ✨ 주요 기능
 - **자동 분류 일괄 등록**: 경로, 확장자(`.ext` / `*.ext`), 프로세스(`*.exe`)를 자동 판별하고 대소문자 구분 없이 중복을 제거해 등록합니다. (`Ctrl+Enter` / `Cmd+Enter`)
-- **Defender 보안 제어 탭 · 기본값 복원 & 중지/시작 모달**: 실시간 보호·동작 모니터링·IOAV·클라우드(MAPS)·자동 샘플 전송·첫 발견 차단·제어된 폴더 액세스(보호 폴더/허용 앱)·PUA/네트워크 보호·즉시 검사/정의 업데이트·CPU 제한 및 IP 예외 통합 관리와 등록된 예외/목록을 유지한 **Windows 기본 환경 값 복원**을 지원합니다.
+- **Defender 보안 제어 탭 · 기본값 복원 & 중지/시작 모달**: 실시간 보호·동작 모니터링·IOAV·클라우드(MAPS)·자동 샘플 전송·첫 발견 차단·제어된 폴더 액세스(보호 폴더/허용 앱)·PUA/네트워크 보호·즉시 검사/정의 업데이트·CPU 제한 및 IP 예외 통합 관리와 등록된 예외/목록을 유지한 **Windows 기본 환경 값 복원**, 조건부 조기 종료 폴링·포커스 자동 재동기화·작업 진행 모션을 지원합니다.
 - **환경 변수 삽입 & 실행 프로세스 불러오기**: `%USERPROFILE%\`, `%LOCALAPPDATA%\`, `%ProgramFiles%\` 프리픽스, 폴더·파일·실행 파일 탐색 및 **현재 실행 중인 Windows 프로세스 조회·다중 선택**을 지원합니다.
 - **개발 및 가상화 프리셋**: Node.js/Web, Visual Studio/.NET/C++, VS Code/JetBrains, Python/ML, Rust/Go, WSL2/Docker/VMs 프리셋 원클릭 적용
 - **백업 및 PowerShell 복구**: `.txt`, `.json` 예외 목록 내보내기/가져오기 및 `Add-MpPreference` 기반 `.ps1` 복구 스크립트 생성
@@ -50,7 +50,7 @@
 
 ```html
 <section>
-  <h1>🛡️ AhBi Defender Guard (v1.5.1)</h1>
+  <h1>🛡️ AhBi Defender Guard (v1.6.1)</h1>
   <p>
     <strong>AhBi Defender Guard</strong>는 Windows 10/11 환경에서 Microsoft Defender 바이러스 백신의
     <strong>경로(Path)</strong>, <strong>확장자(Extension)</strong>, <strong>프로세스(Process)</strong> 검사 예외 규칙과

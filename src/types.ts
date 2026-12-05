@@ -110,9 +110,8 @@ declare global {
 
   interface Window {
     electron?: {
-      runPowerShell: (command: string) => Promise<{ success: boolean; output?: string; error?: string }>;
       saveFile: (data: { filename: string; content: string; folder?: string }) => Promise<{ success: boolean; path?: string; error?: string }>;
-      getPath: (name: string) => Promise<string>;
+      getPath: (name: string) => Promise<string | null>;
       showOpenDialog: (options: any) => Promise<{ canceled: boolean; filePaths: string[] }>;
       showSaveDialog: (options: any) => Promise<{ canceled: boolean; filePath?: string }>;
       quitApp: () => void;

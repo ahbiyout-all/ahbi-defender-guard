@@ -65,7 +65,11 @@ export default defineConfig(({ mode }) => {
                 }
                 return 'vendor-commons';
               }
-              if (id.includes('src/services/systemApi') || id.includes('src/services/powerShellCommands')) {
+              if (
+                id.includes('src/services/systemApi') ||
+                id.includes('src/services/powerShellCommands') ||
+                id.includes('shared/powerShellActions')
+              ) {
                 return 'core-services';
               }
             },

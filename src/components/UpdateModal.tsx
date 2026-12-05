@@ -158,7 +158,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   </span>
                 )}
                 {result?.assetName && result?.publishedAt && <span aria-hidden="true"> · </span>}
-                {result?.publishedAt && (
+                {result?.publishedAt && !Number.isNaN(Date.parse(result.publishedAt)) && (
                   <span>{new Date(result.publishedAt).toISOString().slice(0, 10)}</span>
                 )}
               </div>

@@ -1,7 +1,16 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { spawn, execSync } = require('child_process');
+const { pathToFileURL } = require('url');
+const { spawn, execFileSync } = require('child_process');
+
+let psActionsPromise = null;
+function loadPsActions() {
+  if (!psActionsPromise) {
+    psActionsPromise = import('./shared/powerShellActions.mjs');
+  }
+  return psActionsPromise;
+}
 
 app.commandLine.appendSwitch('no-sandbox');
 app.commandLine.appendSwitch('disable-gpu');
@@ -110,17 +119,23 @@ function executePowerShell(command) {
   });
 }
 
+function checkIsAdminWindows() {
+  const netExe = fs.existsSync('C:\\Windows\\System32\\net.exe')
+    ? 'C:\\Windows\\System32\\net.exe'
+    : 'net.exe';
+  try {
+    execFileSync(netExe, ['session'], { stdio: 'ignore', windowsHide: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function ensureAdministratorPrivileges() {
   if (process.platform !== 'win32') return true;
   if (process.argv.includes('--no-elevate') || process.argv.includes('--elevated')) return true;
 
-  let isAdmin = false;
-  try {
-    execSync('net session', { stdio: 'ignore' });
-    isAdmin = true;
-  } catch {
-    isAdmin = false;
-  }
+  const isAdmin = checkIsAdminWindows();
 
   if (!isAdmin) {
     try {
@@ -151,9 +166,18 @@ function ensureAdministratorPrivileges() {
   return true;
 }
 
+function isTrustedSender(event) {
+  if (!win || win.isDestroyed()) return false;
+  return event.sender === win.webContents && (!event.senderFrame || event.senderFrame === win.webContents.mainFrame);
+}
+
 function createWindow() {
   const { screen } = require('electron');
   const { width: screenWidth, height: screenHeight } = screen.getPrimaryDisplay().workAreaSize;
+  const devPort = parseInt(process.env.VITE_PORT || process.env.PORT || '3000', 10);
+  const devUrl = `http://localhost:${devPort}`;
+  const indexPath = path.join(__dirname, 'dist/index.html');
+  const packagedFileUrl = pathToFileURL(indexPath);
 
   win = new BrowserWindow({
     width: Math.min(1240, screenWidth),
@@ -171,15 +195,28 @@ function createWindow() {
     }
   });
 
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    try {
+      const parsed = new URL(targetUrl);
+      if (isDev && parsed.origin === new URL(devUrl).origin) {
+        return;
+      }
+      if (
+        parsed.protocol === 'file:' &&
+        decodeURIComponent(parsed.pathname).toLowerCase() === decodeURIComponent(packagedFileUrl.pathname).toLowerCase()
+      ) {
+        return;
+      }
+    } catch {}
+    event.preventDefault();
+  });
+
   if (isDev) {
-    const devPort = parseInt(process.env.VITE_PORT || process.env.PORT || '3000', 10);
-    const devUrl = `http://localhost:${devPort}`;
     win.loadURL(devUrl).catch(() => {
-      const indexPath = path.join(__dirname, 'dist/index.html');
       if (fs.existsSync(indexPath)) win.loadFile(indexPath);
     });
   } else {
-    const indexPath = path.join(__dirname, 'dist/index.html');
     if (fs.existsSync(indexPath)) win.loadFile(indexPath);
   }
 }
@@ -196,15 +233,20 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-ipcMain.handle('show-open-dialog', async (_event, options) => {
+ipcMain.handle('show-open-dialog', async (event, options) => {
+  if (!isTrustedSender(event)) return { canceled: true, filePaths: [] };
   return await dialog.showOpenDialog(win, options);
 });
 
-ipcMain.handle('show-save-dialog', async (_event, options) => {
+ipcMain.handle('show-save-dialog', async (event, options) => {
+  if (!isTrustedSender(event)) return { canceled: true };
   return await dialog.showSaveDialog(win, options);
 });
 
-ipcMain.handle('save-file', async (_event, { filename, content, folder }) => {
+ipcMain.handle('save-file', async (event, { filename, content, folder }) => {
+  if (!isTrustedSender(event)) {
+    return { success: false, error: 'Unauthorized IPC sender.' };
+  }
   try {
     const safeName = path.basename(String(filename || '').trim());
     if (!safeName || safeName === '.' || safeName === '..' || /[<>:"/\\|?*\x00-\x1f]/.test(safeName)) {
@@ -222,22 +264,24 @@ ipcMain.handle('save-file', async (_event, { filename, content, folder }) => {
   }
 });
 
-ipcMain.handle('get-path', async (_event, name) => {
+ipcMain.handle('get-path', async (event, name) => {
+  if (!isTrustedSender(event)) return null;
   if (name === 'portable-file') return process.env.PORTABLE_EXECUTABLE_FILE || null;
+  const allowedPathNames = new Set(['home', 'appData', 'userData', 'desktop', 'documents', 'downloads', 'temp', 'exe']);
+  if (!allowedPathNames.has(name)) return null;
   return app.getPath(name);
 });
 
-ipcMain.handle('check-is-admin', async () => {
+ipcMain.handle('check-is-admin', async (event) => {
+  if (!isTrustedSender(event)) return false;
   if (process.platform !== 'win32') return true;
-  try {
-    execSync('net session', { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
+  return checkIsAdminWindows();
 });
 
-ipcMain.handle('restart-as-admin', async () => {
+ipcMain.handle('restart-as-admin', async (event) => {
+  if (!isTrustedSender(event)) {
+    return { success: false, error: 'Unauthorized IPC sender.' };
+  }
   const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
   const escapedExe = exePath.replace(/'/g, "''");
   const psCommand = !app.isPackaged
@@ -257,22 +301,25 @@ ipcMain.handle('restart-as-admin', async () => {
   }
 });
 
-ipcMain.on('app-quit', () => app.quit());
-ipcMain.on('app-minimize', () => win?.minimize());
-ipcMain.on('app-toggle-maximize', () => {
-  if (win) {
+ipcMain.on('app-quit', (event) => {
+  if (isTrustedSender(event)) app.quit();
+});
+ipcMain.on('app-minimize', (event) => {
+  if (isTrustedSender(event)) win?.minimize();
+});
+ipcMain.on('app-toggle-maximize', (event) => {
+  if (isTrustedSender(event) && win) {
     if (win.isMaximized()) win.unmaximize();
     else win.maximize();
   }
 });
 
-ipcMain.handle('run-powershell', async (_event, command) => {
-  return executePowerShell(command);
-});
-
 ipcMain.handle('get-app-version', async () => app.getVersion());
 
-ipcMain.handle('open-external', async (_event, rawUrl) => {
+ipcMain.handle('open-external', async (event, rawUrl) => {
+  if (!isTrustedSender(event)) {
+    return { success: false, error: 'Unauthorized IPC sender.' };
+  }
   try {
     const cleaned = String(rawUrl || '').trim();
     if (!cleaned || /[\s\x00-\x1f\x7f]/.test(cleaned)) {
@@ -303,7 +350,7 @@ ipcMain.handle('open-external', async (_event, rawUrl) => {
   }
 });
 
-function validateActionPayload(action, payload) {
+function validateActionPayload(action, payload, isValidIpOrCidr) {
   const exclusionTypes = new Set(['path', 'extension', 'process']);
   const securityTargets = new Set(['threatsettings', 'threat', 'ransomwareprotection', 'protectionhistory']);
   const boolPrefKeys = new Set([
@@ -329,7 +376,10 @@ function validateActionPayload(action, payload) {
   switch (action) {
     case 'defender-add-exclusion':
     case 'defender-remove-exclusion':
-      return exclusionTypes.has(payload?.type) && String(payload?.value || '').trim().length > 0;
+      return (
+        exclusionTypes.has(payload?.type) &&
+        String(payload?.value || '').trim().replace(/^["']+|["']+$/g, '').trim().length > 0
+      );
     case 'defender-bulk-add':
     case 'defender-bulk-remove': {
       const paths = Array.isArray(payload?.paths) ? payload.paths : [];
@@ -359,9 +409,7 @@ function validateActionPayload(action, payload) {
       if (!['add', 'remove'].includes(op)) return false;
       if (!val) return false;
       if (listType === 'exclusionIp') {
-        const ipv4Cidr = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)(\/([0-9]|[12]\d|3[0-2]))?$/;
-        const ipv6Cidr = /^[0-9a-fA-F:]+(\/(12[0-8]|1[01]\d|[1-9]?\d))?$/;
-        return ipv4Cidr.test(val) || (val.includes(':') && ipv6Cidr.test(val) && val.split(':').length >= 3);
+        return isValidIpOrCidr(val);
       }
       return true;
     }
@@ -378,7 +426,11 @@ function validateActionPayload(action, payload) {
   }
 }
 
-ipcMain.handle('execute-system-action', async (_event, { action, payload }) => {
+ipcMain.handle('execute-system-action', async (event, { action, payload }) => {
+  if (!isTrustedSender(event)) {
+    return { success: false, error: 'Unauthorized IPC sender.' };
+  }
+
   const allowedActions = new Set([
     'defender-get-exclusions',
     'defender-get-status',
@@ -405,19 +457,15 @@ ipcMain.handle('execute-system-action', async (_event, { action, payload }) => {
     return { success: false, error: `Unsupported action: ${action}` };
   }
 
-  if (!validateActionPayload(action, payload)) {
+  const { getPowerShellCommandForAction, isValidIpOrCidr } = await loadPsActions();
+
+  if (!validateActionPayload(action, payload, isValidIpOrCidr)) {
     return { success: false, error: `Invalid payload for action: ${action}` };
   }
 
-  let command = '';
-  if (payload?.cmd?.ps && typeof payload.cmd.ps === 'string') {
-    command = payload.cmd.ps;
-  } else if (typeof payload?.cmd === 'string') {
-    command = payload.cmd;
-  }
-
+  const command = getPowerShellCommandForAction(action, payload);
   if (!command) {
-    return { success: false, error: `Missing command payload for action: ${action}` };
+    return { success: false, error: `Failed to construct command for action: ${action}` };
   }
 
   return executePowerShell(command);

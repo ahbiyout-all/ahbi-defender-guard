@@ -1,6 +1,6 @@
 # AhBi Defender Guard 개발 및 빌드 가이드
 
-**버전**: v1.5.1  
+**버전**: v1.6.1  
 **저장소**: `https://github.com/AhBiYout-all/ahbi-defender-guard`
 
 ---
@@ -77,7 +77,7 @@ npm run electron:build:portable
 ```
 
 - `scripts/sync_version.js` 실행 → `vite build` → `electron-builder --win nsis portable` 순서로 실행됩니다.
-- NSIS 설치 파일은 `asar: false` 설정으로 설치 시 개별 파일 풀림(Unpacked Multi-File) 구조로 설치되며 인스톨러 내부에는 불필요한 문서나 타겟 파일이 포함되지 않습니다.
+- NSIS 설치 파일은 `asar: false` 설정으로 설치 시 개별 파일 풀림(Unpacked Multi-File) 구조(`dist/`, `main.js`, `preload.js`, `shared/powerShellActions.mjs` 등 필수 런타임 포함)로 설치되며 인스톨러 내부에는 불필요한 문서나 타겟 파일이 포함되지 않습니다.
 - 포터블 타겟(`AhBi-Defender-Guard-Portable-<version>.exe`)은 관리자 권한(`admin`)으로 실행되는 독립 실행 파일로 `release/` 폴더에 별도 생성됩니다.
 - `build/installer.nsh`가 NSIS 설치 시 기존 설치 확인(삭제/덮어쓰기), `/S` 무인 설치 분기, 방화벽 규칙(`AhBi Defender Guard` 및 `AhBi Defender Guard v<version>`) 등록·정리를 처리합니다.
 

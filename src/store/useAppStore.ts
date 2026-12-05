@@ -9,6 +9,12 @@ import {
 } from '@/types';
 import { safeStorage } from '@/utils/safeStorage';
 
+export interface ActiveOperation {
+  key: string;
+  label: { KO: string; EN: string };
+  tone?: 'emerald' | 'rose' | 'amber' | 'sky';
+}
+
 interface AppState {
   lang: Language;
   setLang: (lang: Language) => void;
@@ -27,6 +33,15 @@ interface AppState {
   setLoadingExclusions: (loading: boolean) => void;
   busyAction: string | null;
   setBusyAction: (action: string | null) => void;
+  activeOperation: ActiveOperation | null;
+  setActiveOperation: (operation: ActiveOperation | null) => void;
+  clearActiveOperation: (key: string) => void;
+  defenderControlModalOpen: boolean;
+  setDefenderControlModalOpen: (open: boolean) => void;
+  lastSecurityWindowOpenedAt: number;
+  markSecurityWindowOpened: () => void;
+  lastStatusSyncAt: number;
+  markStatusSyncedNow: () => void;
   activityLogs: ActivityLogItem[];
   addActivityLog: (entry: Omit<ActivityLogItem, 'id' | 'timestamp'>) => void;
   clearActivityLogs: () => void;
@@ -92,6 +107,16 @@ export const useAppStore = create<AppState>((set) => ({
   setLoadingExclusions: (loadingExclusions) => set({ loadingExclusions }),
   busyAction: null,
   setBusyAction: (busyAction) => set({ busyAction }),
+  activeOperation: null,
+  setActiveOperation: (activeOperation) => set({ activeOperation }),
+  clearActiveOperation: (key) =>
+    set((state) => (state.activeOperation?.key === key ? { activeOperation: null } : state)),
+  defenderControlModalOpen: false,
+  setDefenderControlModalOpen: (defenderControlModalOpen) => set({ defenderControlModalOpen }),
+  lastSecurityWindowOpenedAt: 0,
+  markSecurityWindowOpened: () => set({ lastSecurityWindowOpenedAt: Date.now() }),
+  lastStatusSyncAt: 0,
+  markStatusSyncedNow: () => set({ lastStatusSyncAt: Date.now() }),
   activityLogs: loadInitialLogs(),
   addActivityLog: (entry) =>
     set((state) => {

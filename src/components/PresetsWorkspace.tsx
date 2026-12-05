@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, Loader2, Plus, X } from 'lucide-react';
 import { DEFENDER_PRESETS } from '@/data/defenderPresets';
 import { useAppStore } from '@/store/useAppStore';
 import { systemApi } from '@/services/systemApi';
@@ -10,7 +10,18 @@ interface PresetsWorkspaceProps {
 }
 
 export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh }) => {
-  const { lang, exclusions, busyAction, setBusyAction, addActivityLog } = useAppStore();
+  const {
+    lang,
+    exclusions,
+    setExclusions,
+    setDefenderStatus,
+    markStatusSyncedNow,
+    busyAction,
+    setBusyAction,
+    setActiveOperation,
+    clearActiveOperation,
+    addActivityLog
+  } = useAppStore();
   const [presetError, setPresetError] = useState('');
 
   const existingPaths = new Set(exclusions.paths.map((p) => p.toLowerCase()));
@@ -36,6 +47,14 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
 
     setPresetError('');
     setBusyAction(`preset:${preset.id}`);
+    setActiveOperation({
+      key: `preset:${preset.id}`,
+      label: {
+        KO: `"${preset.name.KO}" 프리셋 (${missing.missingCount}건)을 등록 및 동기화하는 중입니다...`,
+        EN: `Applying "${preset.name.EN}" preset (${missing.missingCount} items)...`
+      },
+      tone: 'emerald'
+    });
     try {
       const res = await systemApi.executeSystemAction('defender-bulk-add', {
         paths: missing.paths,
@@ -51,7 +70,14 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
               : `Applied preset (${preset.name.EN}): +${missing.missingCount} entries`,
           status: 'success'
         });
-        await onRefresh();
+        const snap = systemApi.extractExclusionsSnapshot(res.output);
+        if (snap) {
+          setExclusions(snap.exclusions);
+          if (snap.status) setDefenderStatus(snap.status);
+          markStatusSyncedNow();
+        } else {
+          await onRefresh();
+        }
       } else {
         const msg = res.error || res.output?.replace(/^::ERROR::/, '') || (lang === 'KO' ? '프리셋 적용 실패' : 'Preset failed');
         setPresetError(msg);
@@ -67,6 +93,7 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
       }
     } finally {
       setBusyAction(null);
+      clearActiveOperation(`preset:${preset.id}`);
     }
   };
 
@@ -109,7 +136,11 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
           return (
             <article
               key={preset.id}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4"
+              className={`rounded-xl border bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4 transition-colors ${
+                isBusy
+                  ? 'border-emerald-400 dark:border-emerald-700'
+                  : 'border-slate-200 dark:border-slate-800'
+              }`}
             >
               <div className="space-y-3">
                 <div className="space-y-1">
@@ -132,7 +163,7 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
                   {preset.paths.map((p) => {
                     const active = existingPaths.has(p.toLowerCase());
                     return (
-                      <div key={p} className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <div key={`path:${p}`} className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
                         <span className="truncate" title={p}>
                           {p}
                         </span>
@@ -145,7 +176,7 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
                   {preset.extensions.map((e) => {
                     const active = existingExts.has(e.toLowerCase());
                     return (
-                      <div key={e} className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <div key={`ext:${e}`} className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
                         <span>{e}</span>
                         <span className={`shrink-0 font-sans text-[11px] ${active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
                           {active ? (lang === 'KO' ? '등록됨' : 'Active') : (lang === 'KO' ? '확장자' : 'Ext')}
@@ -156,7 +187,7 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
                   {preset.processes.map((pr) => {
                     const active = existingProcs.has(pr.toLowerCase());
                     return (
-                      <div key={pr} className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <div key={`proc:${pr}`} className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
                         <span>{pr}</span>
                         <span className={`shrink-0 font-sans text-[11px] ${active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
                           {active ? (lang === 'KO' ? '등록됨' : 'Active') : (lang === 'KO' ? '프로세스' : 'Proc')}
@@ -169,7 +200,7 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
 
               <button
                 type="button"
-                disabled={allApplied || isBusy}
+                disabled={allApplied || Boolean(busyAction)}
                 onClick={() => handleApplyPreset(preset)}
                 className={`w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   allApplied
@@ -184,7 +215,11 @@ export const PresetsWorkspace: React.FC<PresetsWorkspaceProps> = ({ onRefresh })
                   </>
                 ) : (
                   <>
-                    <Plus className="w-3.5 h-3.5 shrink-0" />
+                    {isBusy ? (
+                      <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                    ) : (
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                    )}
                     <span>
                       {isBusy
                         ? lang === 'KO'

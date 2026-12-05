@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Moon, RefreshCw, ShieldAlert, ShieldCheck, ShieldOff, Sun, Upload } from 'lucide-react';
+import { Download, Loader2, Moon, RefreshCw, ShieldAlert, ShieldCheck, ShieldOff, Sun, Upload } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { systemApi } from '@/services/systemApi';
 import { formatExclusionTxt, parseExclusionTxt } from '@/utils/exclusionClassifier';
@@ -43,6 +43,16 @@ const App: React.FC = () => {
     setDefenderStatus,
     loadingExclusions,
     setLoadingExclusions,
+    busyAction,
+    setBusyAction,
+    activeOperation,
+    setActiveOperation,
+    clearActiveOperation,
+    defenderControlModalOpen,
+    setDefenderControlModalOpen,
+    lastSecurityWindowOpenedAt,
+    lastStatusSyncAt,
+    markStatusSyncedNow,
     addActivityLog
   } = useAppStore();
 
@@ -56,7 +66,6 @@ const App: React.FC = () => {
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
-  const [defenderControlOpen, setDefenderControlOpen] = useState(false);
 
   // Sync dark class on <html>
   useEffect(() => {
@@ -64,9 +73,19 @@ const App: React.FC = () => {
   }, [themeMode]);
 
   const fetchExclusions = useCallback(
-    async (recordLog = false) => {
+    async (recordLog = false, silent = false) => {
       const currentLang = langRef.current;
       setLoadingExclusions(true);
+      if (!silent) {
+        setActiveOperation({
+          key: 'sync',
+          label: {
+            KO: 'Windows Defender 상태 및 예외 목록을 동기화하는 중입니다...',
+            EN: 'Syncing Windows Defender status and exclusions...'
+          },
+          tone: 'emerald'
+        });
+      }
       try {
         const [exclRes, statusRes] = await Promise.all([
           systemApi.executeSystemAction('defender-get-exclusions'),
@@ -117,6 +136,7 @@ const App: React.FC = () => {
             setDefenderStatus(statusObj);
           }
         }
+        markStatusSyncedNow();
       } catch (err: any) {
         if (recordLog) {
           addActivityLog({
@@ -128,9 +148,12 @@ const App: React.FC = () => {
         }
       } finally {
         setLoadingExclusions(false);
+        if (!silent) {
+          clearActiveOperation('sync');
+        }
       }
     },
-    [setLoadingExclusions, setExclusions, setDefenderStatus, addActivityLog]
+    [setLoadingExclusions, setActiveOperation, clearActiveOperation, setExclusions, setDefenderStatus, markStatusSyncedNow, addActivityLog]
   );
 
   const runUpdateCheck = useCallback(async (manual: boolean) => {
@@ -158,10 +181,45 @@ const App: React.FC = () => {
   useEffect(() => {
     if (didInitRef.current) return;
     didInitRef.current = true;
-    fetchExclusions(false);
+    fetchExclusions(false, false);
     systemApi.checkIsAdmin().then(setIsAdmin).catch(() => setIsAdmin(true));
     runUpdateCheck(false);
   }, [fetchExclusions, setIsAdmin, runUpdateCheck]);
+
+  // Throttled auto-sync on window focus / visibility return (skips when security view or modal manages its own sync)
+  useEffect(() => {
+    const handleFocusSync = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (defenderControlModalOpen || activeView === 'security') return;
+      if (loadingExclusions || busyAction || activeOperation) return;
+
+      const now = Date.now();
+      const returnedFromSecurity =
+        lastSecurityWindowOpenedAt > lastStatusSyncAt && now - lastSecurityWindowOpenedAt >= 800;
+      const minInterval = returnedFromSecurity ? 1500 : 12000;
+      if (now - lastStatusSyncAt < minInterval) return;
+
+      markStatusSyncedNow();
+      fetchExclusions(false, true);
+    };
+
+    window.addEventListener('focus', handleFocusSync);
+    document.addEventListener('visibilitychange', handleFocusSync);
+    return () => {
+      window.removeEventListener('focus', handleFocusSync);
+      document.removeEventListener('visibilitychange', handleFocusSync);
+    };
+  }, [
+    defenderControlModalOpen,
+    activeView,
+    loadingExclusions,
+    busyAction,
+    activeOperation,
+    lastSecurityWindowOpenedAt,
+    lastStatusSyncAt,
+    markStatusSyncedNow,
+    fetchExclusions
+  ]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -208,7 +266,7 @@ const App: React.FC = () => {
 
     const reader = new FileReader();
     reader.onload = async (e) => {
-      const text = String(e.target?.result || '');
+      const text = String(e.target?.result || '').replace(/^\uFEFF/, '');
       if (!text.trim()) return;
 
       let parsed: DefenderExclusions = { paths: [], extensions: [], processes: [] };
@@ -258,40 +316,75 @@ const App: React.FC = () => {
         return;
       }
 
-      const res = await systemApi.executeSystemAction('defender-bulk-add', newOnly);
-      if (res.success) {
-        const skipped = totalParsed - count;
-        setStatusNotice(
-          lang === 'KO'
-            ? `${file.name}에서 ${count}개 예외 항목을 가져왔습니다.${skipped > 0 ? ` (중복 ${skipped}건 건너뜀)` : ''}`
-            : `Imported ${count} entries from ${file.name}.${skipped > 0 ? ` (${skipped} duplicates skipped)` : ''}`
-        );
-        addActivityLog({
-          action: 'import',
-          summary:
+      setBusyAction('import');
+      setActiveOperation({
+        key: 'import',
+        label: {
+          KO: `${file.name}에서 예외 ${count}건 일괄 등록 및 동기화 중...`,
+          EN: `Importing ${count} exclusion(s) from ${file.name}...`
+        },
+        tone: 'emerald'
+      });
+      try {
+        const res = await systemApi.executeSystemAction('defender-bulk-add', newOnly);
+        if (res.success) {
+          const skipped = totalParsed - count;
+          setStatusNotice(
             lang === 'KO'
-              ? `파일 일괄 가져오기 (${file.name}): ${count}건`
-              : `Imported from ${file.name}: ${count} entries`,
-          status: 'success'
-        });
-        await fetchExclusions(false);
-        setActiveView('exclusions');
-      } else {
-        const errMsg =
-          res.error ||
-          res.output?.replace(/^::ERROR::/, '') ||
-          (lang === 'KO' ? '가져오기 실패' : 'Import failed');
-        setStatusNotice(errMsg);
-        addActivityLog({
-          action: 'import',
-          summary:
-            lang === 'KO'
-              ? `파일 일괄 가져오기 실패 (${file.name})`
-              : `Failed to import ${file.name}`,
-          detail: errMsg,
-          status: 'error'
-        });
+              ? `${file.name}에서 ${count}개 예외 항목을 가져왔습니다.${skipped > 0 ? ` (중복 ${skipped}건 건너뜀)` : ''}`
+              : `Imported ${count} entries from ${file.name}.${skipped > 0 ? ` (${skipped} duplicates skipped)` : ''}`
+          );
+          addActivityLog({
+            action: 'import',
+            summary:
+              lang === 'KO'
+                ? `파일 일괄 가져오기 (${file.name}): ${count}건`
+                : `Imported from ${file.name}: ${count} entries`,
+            status: 'success'
+          });
+          const snap = systemApi.extractExclusionsSnapshot(res.output);
+          if (snap) {
+            setExclusions(snap.exclusions);
+            if (snap.status) setDefenderStatus(snap.status);
+            markStatusSyncedNow();
+          } else {
+            await fetchExclusions(false, true);
+          }
+          setActiveView('exclusions');
+        } else {
+          const errMsg =
+            res.error ||
+            res.output?.replace(/^::ERROR::/, '') ||
+            (lang === 'KO' ? '가져오기 실패' : 'Import failed');
+          setStatusNotice(errMsg);
+          addActivityLog({
+            action: 'import',
+            summary:
+              lang === 'KO'
+                ? `파일 일괄 가져오기 실패 (${file.name})`
+                : `Failed to import ${file.name}`,
+            detail: errMsg,
+            status: 'error'
+          });
+        }
+      } finally {
+        setBusyAction(null);
+        clearActiveOperation('import');
       }
+    };
+    reader.onerror = () => {
+      const errMsg =
+        lang === 'KO'
+          ? `파일을 읽을 수 없습니다: ${file.name}`
+          : `Failed to read file: ${file.name}`;
+      setStatusNotice(errMsg);
+      addActivityLog({
+        action: 'import',
+        summary:
+          lang === 'KO' ? `파일 읽기 실패 (${file.name})` : `Failed to read ${file.name}`,
+        detail: reader.error?.message || errMsg,
+        status: 'error'
+      });
     };
     reader.readAsText(file);
     event.target.value = '';
@@ -308,10 +401,28 @@ const App: React.FC = () => {
     { id: 'activity', label: { KO: '작업 기록', EN: 'Activity' } }
   ];
 
+  const isWorking = Boolean(activeOperation || loadingExclusions || busyAction);
+  const barToneClass =
+    activeOperation?.tone === 'rose'
+      ? 'bg-rose-500 dark:bg-rose-400'
+      : activeOperation?.tone === 'amber'
+        ? 'bg-amber-500 dark:bg-amber-400'
+        : activeOperation?.tone === 'sky'
+          ? 'bg-sky-500 dark:bg-sky-400'
+          : 'bg-emerald-500 dark:bg-emerald-400';
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
-      <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <header className="relative border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        {isWorking && (
+          <div
+            className="absolute inset-x-0 bottom-0 h-[2.5px] bg-slate-200/70 dark:bg-slate-800/80 overflow-hidden pointer-events-none"
+            aria-hidden="true"
+          >
+            <div className={`h-full w-2/5 rounded-full animate-indeterminate-bar ${barToneClass}`} />
+          </div>
+        )}
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Brand wordmark (single text element) */}
           <a
@@ -350,12 +461,20 @@ const App: React.FC = () => {
           <div className="shrink-0">
             <button
               type="button"
-              onClick={() => fetchExclusions(true)}
-              disabled={loadingExclusions}
+              onClick={() => fetchExclusions(true, false)}
+              disabled={isWorking}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingExclusions ? 'animate-spin' : ''}`} />
-              <span>{lang === 'KO' ? '디펜더 동기화' : 'Sync Defender'}</span>
+              <span>
+                {loadingExclusions
+                  ? lang === 'KO'
+                    ? '동기화 중...'
+                    : 'Syncing...'
+                  : lang === 'KO'
+                    ? '디펜더 동기화'
+                    : 'Sync Defender'}
+              </span>
             </button>
           </div>
         </div>
@@ -445,7 +564,7 @@ const App: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setDefenderControlOpen(true)}
+              onClick={() => setDefenderControlModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {defenderStatus && !defenderStatus.realTimeProtectionEnabled ? (
@@ -459,9 +578,14 @@ const App: React.FC = () => {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              disabled={isWorking}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              {busyAction === 'import' ? (
+                <Loader2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-spin" />
+              ) : (
+                <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              )}
               <span>{lang === 'KO' ? '가져오기' : 'Import'}</span>
             </button>
 
@@ -511,6 +635,46 @@ const App: React.FC = () => {
           </div>
         </div>
 
+        {activeOperation && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`relative overflow-hidden flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200 shadow-xs ${
+              activeOperation.tone === 'rose'
+                ? 'border-rose-200/90 dark:border-rose-900/70'
+                : activeOperation.tone === 'amber'
+                  ? 'border-amber-200/90 dark:border-amber-900/70'
+                  : activeOperation.tone === 'sky'
+                    ? 'border-sky-200/90 dark:border-sky-900/70'
+                    : 'border-emerald-200/80 dark:border-emerald-900/70'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Loader2
+                className={`w-3.5 h-3.5 animate-spin shrink-0 ${
+                  activeOperation.tone === 'rose'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : activeOperation.tone === 'amber'
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : activeOperation.tone === 'sky'
+                        ? 'text-sky-600 dark:text-sky-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              />
+              <span className="font-medium truncate">{activeOperation.label[lang]}</span>
+            </div>
+            <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 whitespace-nowrap shrink-0">
+              {lang === 'KO' ? '작업 진행 중' : 'Working'}
+            </span>
+            <div
+              className="absolute inset-x-0 bottom-0 h-[2px] bg-slate-100 dark:bg-slate-800 overflow-hidden pointer-events-none"
+              aria-hidden="true"
+            >
+              <div className={`h-full w-2/5 rounded-full animate-indeterminate-bar ${barToneClass}`} />
+            </div>
+          </div>
+        )}
+
         {statusNotice && (
           <div className="flex items-center justify-between gap-4 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200">
             <span>{statusNotice}</span>
@@ -525,9 +689,9 @@ const App: React.FC = () => {
         )}
 
         {/* Active View */}
-        {activeView === 'exclusions' && <ExclusionsWorkspace onRefresh={() => fetchExclusions(false)} />}
+        {activeView === 'exclusions' && <ExclusionsWorkspace onRefresh={() => fetchExclusions(false, true)} />}
         {activeView === 'security' && <DefenderControlWorkspace />}
-        {activeView === 'presets' && <PresetsWorkspace onRefresh={() => fetchExclusions(false)} />}
+        {activeView === 'presets' && <PresetsWorkspace onRefresh={() => fetchExclusions(false, true)} />}
         {activeView === 'powershell' && (
           <PowerShellWorkspace onImportClick={() => fileInputRef.current?.click()} />
         )}
@@ -589,8 +753,8 @@ const App: React.FC = () => {
       </footer>
 
       <DefenderControlModal
-        open={defenderControlOpen}
-        onClose={() => setDefenderControlOpen(false)}
+        open={defenderControlModalOpen}
+        onClose={() => setDefenderControlModalOpen(false)}
       />
 
       <UpdateModal

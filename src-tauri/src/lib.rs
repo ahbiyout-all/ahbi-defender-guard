@@ -18,6 +18,7 @@ struct CommandResult {
 fn is_allowed_external_url(raw_url: &str) -> bool {
     let trimmed = raw_url.trim();
     if !trimmed.starts_with("https://")
+        || trimmed.contains('\\')
         || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
     {
         return false;

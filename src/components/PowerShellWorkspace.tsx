@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Upload } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { sanitizeForPowerShell } from '@/utils/security';
@@ -10,9 +10,18 @@ interface PowerShellWorkspaceProps {
 }
 
 export const PowerShellWorkspace: React.FC<PowerShellWorkspaceProps> = ({ onImportClick }) => {
-  const { lang, exclusions, addActivityLog } = useAppStore();
+  const { lang, exclusions, busyAction, activeOperation, loadingExclusions, addActivityLog } = useAppStore();
   const [copied, setCopied] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const scriptText = useMemo(() => {
     const lines: string[] = [
@@ -59,7 +68,13 @@ export const PowerShellWorkspace: React.FC<PowerShellWorkspaceProps> = ({ onImpo
     try {
       await navigator.clipboard.writeText(scriptText);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimerRef.current = null;
+      }, 1600);
     } catch {
       // ignore
     }
@@ -217,7 +232,8 @@ export const PowerShellWorkspace: React.FC<PowerShellWorkspaceProps> = ({ onImpo
           <button
             type="button"
             onClick={onImportClick}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer"
+            disabled={Boolean(busyAction || activeOperation || loadingExclusions)}
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer"
           >
             <Upload className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>{lang === 'KO' ? '.txt / .json 파일에서 가져오기' : 'Import .txt / .json File'}</span>
