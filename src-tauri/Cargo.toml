@@ -1,6 +1,6 @@
 [package]
 name = "ahbi-defender-guard"
-version = "1.6.1"
+version = "1.6.2"
 description = "AhBi Defender Guard - Windows Defender Exclusion Manager"
 authors = ["AhBiYout"]
 license = "MIT"

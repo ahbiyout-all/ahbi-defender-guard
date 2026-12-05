@@ -1,3 +1,19 @@
+# 🛠 AhBi Defender Guard v1.6.2 패치 노트 (Patch Notes)
+
+## 📅 패치 개요
+- **버전**: v1.6.2 (Tauri 초경량(Lite) 버전 외부 사이트 링크 실행 오류 수정)
+- **배포일**: 2026년 12월 5일
+- **구분**: 패치(PATCH)
+- **개발자 / 저장소**: AhBiYout · `AhBiYout-all/ahbi-defender-guard`
+
+## 🔍 핵심 변경 사항 (Key Changes)
+### 1. Tauri 초경량(Lite) 버전 외부 URL 실행 방식 재설계 (`src-tauri/src/lib.rs`, `src/services/systemApi.ts`)
+- **원인**: Tauri 백엔드 `open_external` 명령이 숨김 PowerShell(`CREATE_NO_WINDOW`, `-NonInteractive`)로 `Start-Process`를 비동기 `.spawn()`만 수행하고 즉시 `success: true`를 반환해, Windows UAC/COM 환경에서 하단 푸터 사이트 링크(`(주)청운정보시스템`, `GitHub`, `공식 블로그`)와 업데이트 링크가 실행되지 않는 문제가 있었습니다.
+- **Win32 `ShellExecuteW` 메인 스레드 실행 및 다중 폴백 적용**: `open_external`이 허용 URL 정규화(`normalize_allowed_external_url`) 후 Tauri GUI 메인 스레드(`app.run_on_main_thread`)에서 Windows `ShellExecuteW`를 직접 호출하고 반환 코드(`> 32`)를 검증하며, 실패 시 `C:\Windows\explorer.exe` 및 `C:\Windows\System32\rundll32.exe` 폴백을 순차 시도하도록 개선했습니다.
+- **클라이언트 외부 URL 호출 정합성 개선 (`systemApi.ts`)**: `isSafeExternalUrl`를 정적 임포트로 전환해 동적 임포트 지연을 제거하고, 데스크톱(Tauri/Electron) 런타임에서는 WebView 내부 `<a target="_blank">` 우회 없이 실제 네이티브 실행 성공 여부를 반환하도록 정리했습니다.
+
+---
+
 # 🛠 AhBi Defender Guard v1.6.1 패치 노트 (Patch Notes)
 
 ## 📅 패치 개요

@@ -7,7 +7,7 @@
 ## [작성 모드 (서식 있는 텍스트)]
 
 ### 1. 제목
-[Windows PC 유틸리티] AhBi Defender Guard v1.6.1 - 윈도우 디펜더 예외 통합 · 보안 제어 · 동기화 안정화 (설치형/포터블)
+[Windows PC 유틸리티] AhBi Defender Guard v1.6.2 - 윈도우 디펜더 예외 통합 · 보안 제어 · 동기화 안정화 (설치형/포터블)
 
 ### 2. 본문
 **AhBi Defender Guard**는 Windows 10 및 Windows 11 환경에서 Microsoft Defender 바이러스 백신의 **경로(Path)**, **확장자(Extension)**, **프로세스(Process)** 검사 예외 규칙과 **바이러스 및 위협 방지 보안 설정 전체**를 빠르고 정확하게 관리·백업할 수 있는 **Windows PC 전용** 데스크톱 유틸리티입니다.
@@ -22,6 +22,8 @@
 - **설치형(NSIS) 및 무설치 포터블(Portable) 동시 지원**: Electron(언팩 설치형 + 포터블)과 Tauri v2(초경량 설치형 + 포터블)를 선택해 사용할 수 있으며 `/S` 무인 설치 및 Windows 방화벽 규칙 자동 등록을 지원
 
 ### 3. 업데이트
+- **v1.6.2 Tauri 초경량(Lite) 버전 외부 사이트 링크 실행 오류 수정**:
+  - 초경량(Tauri) 버전에서 하단 공식 사이트·GitHub·블로그 링크 클릭 시 숨김 PowerShell 실행 한계로 브라우저가 열리지 않던 문제를 해결하고, Tauri GUI 메인 스레드 `ShellExecuteW` 직접 호출 및 `explorer.exe`/`rundll32.exe` 폴백 실행으로 수정했습니다.
 - **v1.6.1 심층 점검 · PowerShell `$null` 판별·동시성 동기화·안정성 수정**:
   - Windows 10 하위 호환 누락 속성이나 `0%` CPU 제한 확인 시 PowerShell `$null` 형변환으로 조기 종료가 오판되던 문제를 `$null` 명시 가드로 해결하고, 단일 예외 입력 따옴표 정규화 및 보안 제어 스냅샷 폴백을 보강했습니다.
   - 작업 키 기반 배너 해제(`clearActiveOperation`)와 상태 색상 동기화, 모달 열림 중 중복 포커스 동기화 중지, 작업 중 중복 버튼 클릭 차단, Tauri 외부 URL 백슬래시 차단을 적용했습니다.
@@ -43,14 +45,14 @@
 
 ### 5. 다운로드
 - **공식 GitHub 릴리스 다운로드**: https://github.com/AhBiYout-all/ahbi-defender-guard/releases/latest
-  - `AhBi-Defender-Guard-Setup-1.6.1.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Portable-1.6.1.exe` (Electron · 무설치 포터블 단일 실행 파일)
-  - `AhBi-Defender-Guard-Tauri-Setup-1.6.1.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
-  - `AhBi-Defender-Guard-Tauri-Portable-1.6.1.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
-- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.6.1.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
+  - `AhBi-Defender-Guard-Setup-1.6.2.exe` (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Portable-1.6.2.exe` (Electron · 무설치 포터블 단일 실행 파일)
+  - `AhBi-Defender-Guard-Tauri-Setup-1.6.2.exe` (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)
+  - `AhBi-Defender-Guard-Tauri-Portable-1.6.2.exe` (Tauri v2 · 초경량 무설치 포터블 실행 파일)
+- **무인 설치(Silent Install) 옵션**: `AhBi-Defender-Guard-Setup-1.6.2.exe /S` (설치 경로 지정 시 `/D=C:\CustomPath`)
 
 ### 6. 버전정보
-- **현재 버전**: v1.6.1 (SemVer 2.0.0 패치 릴리스)
+- **현재 버전**: v1.6.2 (SemVer 2.0.0 패치 릴리스)
 - **배포일**: 2026년 12월 5일
 - **버전 관리 체계**: `MAJOR.MINOR.PATCH` 3단계 유의적 버전 관리
 
@@ -68,6 +70,8 @@
 - **공식 구글 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
 
 ### 9. 전체 업데이트
+- **v1.6.2**
+  - Tauri 초경량(Lite) 버전 외부 사이트 링크 실행을 Win32 `ShellExecuteW`(GUI 메인 스레드) 및 `explorer.exe`/`rundll32.exe` 폴백으로 전환해 하단 사이트·업데이트 링크 미동작 오류 수정
 - **v1.6.1**
   - PowerShell 조기 종료 폴링 `$null` 형변환 오판 차단, 단일 예외 입력 따옴표 정규화, 보안 제어 5종 액션 스냅샷 폴백 보완 및 Tauri 외부 URL 백슬래시 차단
   - 작업 키 기반 배너 해제·톤 색상 일치, 모달 열림 중 중복 포커스 동기화 중지, 작업 중 헤더/가져오기 버튼 중복 실행 잠금 및 타이머 정리 적용
@@ -122,11 +126,11 @@
 
 ```html
 <!-- 1. 제목 (블로거 제목란에 입력) -->
-<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.6.1 - 윈도우 디펜더 예외 통합 · 보안 제어 · 동기화 안정화 (설치형/포터블) -->
+<!-- [Windows PC 유틸리티] AhBi Defender Guard v1.6.2 - 윈도우 디펜더 예외 통합 · 보안 제어 · 동기화 안정화 (설치형/포터블) -->
 
 <div style="font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; line-height: 1.75; color: #1e293b; max-width: 820px; margin: 0 auto;">
   <h1 style="font-size: 24px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #059669; padding-bottom: 10px;">
-    [Windows PC 유틸리티] AhBi Defender Guard v1.6.1 - 윈도우 디펜더 예외 통합 · 보안 제어 · 동기화 안정화 (설치형/포터블)
+    [Windows PC 유틸리티] AhBi Defender Guard v1.6.2 - 윈도우 디펜더 예외 통합 · 보안 제어 · 동기화 안정화 (설치형/포터블)
   </h1>
 
   <!-- 2. 본문 -->
@@ -146,11 +150,10 @@
   </ul>
 
   <!-- 3. 업데이트 -->
-  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.6.1)</h2>
+  <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🚀 이번 업데이트 핵심 (v1.6.2)</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>PowerShell <code>$null</code> 판별 및 스냅샷 폴백 안정화</strong>: 조기 종료 폴링 시 누락 속성·<code>0%</code> CPU 제한에서 발생할 수 있는 <code>$null</code> 형변환 오판을 차단하고, 단일 예외 입력 따옴표 정규화 및 보안 제어 스냅샷 폴백 조회를 보완했습니다.</li>
-    <li><strong>동시 작업·포커스 동기화 레이스 컨디션 해결</strong>: 작업 키 기반 상태 배너 해제와 톤 색상 동기화를 적용하고, 모달 열림 중 중복 포커스 동기화 중지 및 작업 중 중복 버튼 클릭 잠금으로 안정성을 높였습니다.</li>
-    <li><strong>URL 입력 검증 강화</strong>: Tauri 데스크톱 외부 링크 허용 검증에서 백슬래시(<code>\</code>) 포함 URL을 추가로 차단했습니다.</li>
+    <li><strong>초경량(Tauri) 버전 외부 사이트 링크 실행 수정</strong>: 하단 사이트·GitHub·블로그·업데이트 링크 클릭 시 숨김 PowerShell 대신 Tauri GUI 메인 스레드 Win32 <code>ShellExecuteW</code> 및 <code>explorer.exe</code>/<code>rundll32.exe</code> 폴백을 사용해 기본 브라우저가 즉시 열리도록 개선했습니다.</li>
+    <li><strong>데스크톱 외부 링크 검증 정합성 개선</strong>: <code>isSafeExternalUrl</code>를 정적 임포트로 전환하고 데스크톱 런타임의 실제 실행 결과만 반환하도록 정리했습니다.</li>
   </ul>
 
   <!-- 4. 앱 그림 -->
@@ -170,18 +173,18 @@
       </a>
     </p>
     <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
-      <li><code>AhBi-Defender-Guard-Setup-1.6.1.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Portable-1.6.1.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.6.1.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
-      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.6.1.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
-      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.6.1.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
+      <li><code>AhBi-Defender-Guard-Setup-1.6.2.exe</code> (Electron · 폴더 풀림 Unpacked NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Portable-1.6.2.exe</code> (Electron · 무설치 포터블 단일 실행 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Setup-1.6.2.exe</code> (Tauri v2 · 초경량 네이티브 NSIS 설치 파일)</li>
+      <li><code>AhBi-Defender-Guard-Tauri-Portable-1.6.2.exe</code> (Tauri v2 · 초경량 무설치 포터블 실행 파일)</li>
+      <li>무인 설치 명령: <code>AhBi-Defender-Guard-Setup-1.6.2.exe /S</code> (경로 지정: <code>/D=C:\CustomPath</code>)</li>
     </ul>
   </div>
 
   <!-- 6. 버전정보 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">🏷️ 버전 정보</h2>
   <ul style="padding-left: 20px;">
-    <li><strong>최신 버전</strong>: v1.6.1 (SemVer 2.0.0 · PATCH)</li>
+    <li><strong>최신 버전</strong>: v1.6.2 (SemVer 2.0.0 · PATCH)</li>
     <li><strong>배포일</strong>: 2026년 12월 5일</li>
     <li><strong>버전 체계</strong>: MAJOR.MINOR.PATCH 3단계 유의적 버전 관리 적용</li>
   </ul>
@@ -208,6 +211,11 @@
   <!-- 9. 전체 업데이트 -->
   <h2 style="font-size: 19px; color: #065f46; margin-top: 24px;">📝 전체 업데이트 내역 (기능 개선)</h2>
   <div style="border-left: 3px solid #cbd5e1; padding-left: 14px;">
+    <p style="margin: 8px 0 4px;"><strong>v1.6.2</strong></p>
+    <ul style="margin: 0 0 12px; padding-left: 18px;">
+      <li>Tauri 초경량(Lite) 버전 외부 링크 실행을 Win32 <code>ShellExecuteW</code>(GUI 메인 스레드) 및 <code>explorer.exe</code>/<code>rundll32.exe</code> 폴백으로 전환해 하단 사이트 링크 미동작 오류 수정</li>
+    </ul>
+
     <p style="margin: 8px 0 4px;"><strong>v1.6.1</strong></p>
     <ul style="margin: 0 0 12px; padding-left: 18px;">
       <li>PowerShell 조기 종료 폴링 <code>$null</code> 형변환 오판 차단, 단일 예외 입력 따옴표 정규화, 보안 제어 5종 액션 스냅샷 폴백 및 Tauri 외부 URL 백슬래시 차단</li>

@@ -1,6 +1,6 @@
 # AhBi Defender Guard 시스템 명세서 (Application Specification)
 
-**버전**: v1.6.1  
+**버전**: v1.6.2  
 **저장소**: `AhBiYout-all/ahbi-defender-guard`  
 **개발자 / 소속**: AhBiYout · (주)청운정보시스템 ([https://www.cisnet.co.kr](https://www.cisnet.co.kr))
 
@@ -31,7 +31,7 @@
 ## 3. 보안 및 입력 검증 규칙
 
 1. **PowerShell 이스케이프 · `$null` 가드 및 실행 경로 고정**: `sanitizeForPowerShell()`은 제어문자와 스마트 따옴표를 정제·이스케이프하며 단일 예외 추가·삭제 입력의 양끝 따옴표를 정규화하고, `Get-MpThreatDetection` 결과 조회(`if ($detections)`) 및 조기 종료 폴링 속성 검사(`$null -ne ...`)에서 `$null` 형변환 오판을 차단합니다. 또한 `FullScan` 백그라운드 실행은 `"$PSHOME\powershell.exe"`를 사용하고, Electron `main.js` 및 Tauri `src-tauri/src/lib.rs`는 `C:\Windows\System32` 절대 경로 실행 파일을 우선 호출합니다.
-2. **외부 URL 화이트리스트**: `updaterService.ts`, Electron `main.js`(`open-external`), Tauri `src-tauri/src/lib.rs`(`open_external`) 모두 `https:` 프로토콜과 허용된 공식 도메인(`github.com`, `objects.githubusercontent.com`, `github-releases.githubusercontent.com`, `ahbiyoutvibe.blogspot.com`, `cisnet.co.kr`)만 허용하며 사용자 인증정보(`@`), 비표준 포트, 백슬래시(`\`), 제어·공백 문자를 차단합니다.
+2. **외부 URL 화이트리스트 및 런타임 실행**: `updaterService.ts`, Electron `main.js`(`open-external`), Tauri `src-tauri/src/lib.rs`(`open_external` · GUI 메인 스레드 Win32 `ShellExecuteW` + `explorer.exe`/`rundll32.exe` 폴백) 모두 `https:` 프로토콜과 허용된 공식 도메인(`github.com`, `objects.githubusercontent.com`, `github-releases.githubusercontent.com`, `ahbiyoutvibe.blogspot.com`, `cisnet.co.kr`)만 허용하며 사용자 인증정보(`@`), 비표준 포트, 백슬래시(`\`), 제어·공백 문자를 차단합니다.
 3. **IPC 신뢰 경계, 창 격리 & 파일 저장 보안**: Electron `execute-system-action`은 19종의 허용 액션별 입력 페이로드(허용 키, 열거형, CPU 비율 `0` 또는 `5..100`, IPv4/IPv6/CIDR, 스캔 대상)와 `win.webContents`/`mainFrame` 송신자 일치 여부를 검증한 뒤 메인 프로세스(`shared/powerShellActions.mjs`)에서 직접 PowerShell 명령을 조립하며, raw `run-powershell` 채널은 노출하지 않습니다. 또한 `BrowserWindow` 팝업 차단·`will-navigate` 경로 제한, `get-path` 허용 목록, Tauri WebView2 CSP(`script-src 'self'`), 그리고 `.`/`..`·예약 문자 차단(`save-file`/`save_file`)을 적용합니다.
 4. **개인정보 및 종속성 보호**: 코드베이스 및 버전 관리 내역에 개인 이메일 및 비밀키가 포함되지 않도록 `.gitignore`와 로컬 푸시 검증 스크립트로 차단하며, 미사용 패키지를 제거해 런타임 취약점을 없앱니다.
 

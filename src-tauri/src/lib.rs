@@ -15,22 +15,39 @@ struct CommandResult {
     error: Option<String>,
 }
 
-fn is_allowed_external_url(raw_url: &str) -> bool {
+#[cfg(windows)]
+#[link(name = "shell32")]
+extern "system" {
+    fn ShellExecuteW(
+        hwnd: *mut std::ffi::c_void,
+        lp_operation: *const u16,
+        lp_file: *const u16,
+        lp_parameters: *const u16,
+        lp_directory: *const u16,
+        n_show_cmd: i32,
+    ) -> *mut std::ffi::c_void;
+}
+
+fn normalize_allowed_external_url(raw_url: &str) -> Option<String> {
     let trimmed = raw_url.trim();
-    if !trimmed.starts_with("https://")
+    let has_https = trimmed
+        .get(..8)
+        .map(|prefix| prefix.eq_ignore_ascii_case("https://"))
+        .unwrap_or(false);
+    if !has_https
         || trimmed.contains('\\')
         || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
     {
-        return false;
+        return None;
     }
-    let after_scheme = &trimmed["https://".len()..];
-    let authority = after_scheme.split(&['/', '?', '#'][..]).next().unwrap_or("");
-    if authority.contains('@') {
-        return false;
+    let rest = &trimmed[8..];
+    let authority = rest.split(&['/', '?', '#'][..]).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return None;
     }
     let host_part = authority.to_ascii_lowercase();
 
-    matches!(
+    let allowed = matches!(
         host_part.as_str(),
         "github.com"
             | "objects.githubusercontent.com"
@@ -38,7 +55,12 @@ fn is_allowed_external_url(raw_url: &str) -> bool {
             | "ahbiyoutvibe.blogspot.com"
             | "cisnet.co.kr"
             | "www.cisnet.co.kr"
-    )
+    );
+    if allowed {
+        Some(format!("https://{}", rest))
+    } else {
+        None
+    }
 }
 
 const POWERSHELL_PATHS: [&str; 4] = [
@@ -291,36 +313,61 @@ async fn get_app_version(app: tauri::AppHandle) -> String {
 }
 
 #[command]
-async fn open_external(url: String) -> CommandResult {
-    if !is_allowed_external_url(&url) {
+async fn open_external(app: tauri::AppHandle, url: String) -> CommandResult {
+    let Some(safe_url) = normalize_allowed_external_url(&url) else {
         return CommandResult {
             success: false,
             output: None,
             error: Some("Blocked external URL host or protocol.".to_string()),
         };
-    }
+    };
 
     #[cfg(windows)]
     {
-        let escaped = url.trim().replace('\'', "''");
+        let (tx, rx) = std::sync::mpsc::sync_channel::<isize>(1);
+        let url_for_main = safe_url.clone();
+        if app
+            .run_on_main_thread(move || {
+                let mut open_wide: Vec<u16> = "open".encode_utf16().collect();
+                open_wide.push(0);
+                let mut url_wide: Vec<u16> = url_for_main.encode_utf16().collect();
+                url_wide.push(0);
+
+                let code = unsafe {
+                    ShellExecuteW(
+                        std::ptr::null_mut(),
+                        open_wide.as_ptr(),
+                        url_wide.as_ptr(),
+                        std::ptr::null(),
+                        std::ptr::null(),
+                        1, // SW_SHOWNORMAL
+                    ) as isize
+                };
+                let _ = tx.send(code);
+            })
+            .is_ok()
+        {
+            if let Ok(code) = rx.recv_timeout(std::time::Duration::from_secs(4)) {
+                if code > 32 {
+                    return CommandResult {
+                        success: true,
+                        output: Some(safe_url),
+                        error: None,
+                    };
+                }
+            }
+        }
+
         let mut last_err = None;
-        for ps_path in POWERSHELL_PATHS.iter() {
-            match Command::new(ps_path)
-                .creation_flags(CREATE_NO_WINDOW)
-                .args([
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-WindowStyle",
-                    "Hidden",
-                    "-Command",
-                    &format!("Start-Process -FilePath '{}'", escaped),
-                ])
-                .spawn()
-            {
+        for explorer_path in ["C:\\Windows\\explorer.exe", "explorer.exe"] {
+            if explorer_path.contains('\\') && !Path::new(explorer_path).exists() {
+                continue;
+            }
+            match Command::new(explorer_path).arg(&safe_url).spawn() {
                 Ok(_) => {
                     return CommandResult {
                         success: true,
-                        output: Some(url),
+                        output: Some(safe_url),
                         error: None,
                     };
                 }
@@ -329,15 +376,39 @@ async fn open_external(url: String) -> CommandResult {
                 }
             }
         }
+
+        for rundll_path in ["C:\\Windows\\System32\\rundll32.exe", "rundll32.exe"] {
+            if rundll_path.contains('\\') && !Path::new(rundll_path).exists() {
+                continue;
+            }
+            match Command::new(rundll_path)
+                .args(["url.dll,FileProtocolHandler", &safe_url])
+                .spawn()
+            {
+                Ok(_) => {
+                    return CommandResult {
+                        success: true,
+                        output: Some(safe_url),
+                        error: None,
+                    };
+                }
+                Err(e) => {
+                    last_err = Some(e.to_string());
+                }
+            }
+        }
+
         return CommandResult {
             success: false,
             output: None,
-            error: last_err.or_else(|| Some("PowerShell executable not found.".to_string())),
+            error: last_err.or_else(|| Some("Failed to open external URL in default browser.".to_string())),
         };
     }
 
     #[cfg(not(windows))]
     {
+        let _ = app;
+        let _ = safe_url;
         CommandResult {
             success: false,
             output: None,

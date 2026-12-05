@@ -9,6 +9,7 @@ import {
   SampleConsentLevel,
   ThreatDetectionItem
 } from '@/types';
+import { isSafeExternalUrl } from './updaterService';
 import { getPowerShellCommandForAction } from './powerShellCommands';
 import { safeStorage } from '@/utils/safeStorage';
 import { isValidIpOrCidr } from '@/utils/security';
@@ -635,26 +636,30 @@ export const systemApi = {
   },
 
   openExternalUrl: async (url: string): Promise<boolean> => {
-    const { isSafeExternalUrl } = await import('./updaterService');
-    if (!isSafeExternalUrl(url)) return false;
+    const cleaned = String(url || '').trim();
+    if (!isSafeExternalUrl(cleaned)) return false;
 
     if (isTauri()) {
       try {
-        const res = await invoke<{ success: boolean }>('open_external', { url });
-        if (res?.success) return true;
+        const res = await invoke<{ success: boolean }>('open_external', { url: cleaned });
+        return Boolean(res?.success);
       } catch {
-        // fallback below
+        return false;
       }
     }
 
     if (typeof window !== 'undefined' && window.electron?.openExternal) {
-      const res = await window.electron.openExternal(url);
-      if (res?.success) return true;
+      try {
+        const res = await window.electron.openExternal(cleaned);
+        return Boolean(res?.success);
+      } catch {
+        return false;
+      }
     }
 
     if (typeof document !== 'undefined') {
       const link = document.createElement('a');
-      link.href = url;
+      link.href = cleaned;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       document.body.appendChild(link);
